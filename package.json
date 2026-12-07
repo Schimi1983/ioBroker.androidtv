@@ -87,5 +87,15 @@
   "bugs": {
     "url": "https://github.com/Schimi1983/ioBroker.androidtv/issues"
   },
-  "readmeFilename": "README.md"
+  "readmeFilename": "README.md",
+  "overrides": {
+    "cross-spawn": "^7.1.0",
+    "mocha": {
+      "glob": "^14.0.8",
+      "minimatch": "^11.0.8"
+    },
+    "@iobroker/adapter-dev": {
+      "glob": "^14.0.8"
+    }
+  }
 }
