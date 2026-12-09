@@ -1,4 +1,9 @@
 # Older changes
+## 0.2.0 (2026-10-29)
+
+- (Schimi) Wake-on-LAN: `power` = on also switches on devices in deep standby without network (enter the MAC address in the device settings; optional broadcast address in the expert settings)
+- (Schimi) Faster reconnect after Wake-on-LAN
+
 ## 0.1.2 (2026-10-29)
 
 - (Schimi) Repository checker: removed news entry of the unpublished version 0.0.1, added CHANGELOG_OLD.md
