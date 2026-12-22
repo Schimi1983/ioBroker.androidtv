@@ -609,7 +609,9 @@ class Androidtv extends utils.Adapter {
     });
     remote.on("currentApp", (app) => {
       var _a;
-      void this.setCurrentApp(id, app);
+      if (!runtime.adbReportsApp) {
+        void this.setCurrentApp(id, app);
+      }
       (_a = runtime.adb) == null ? void 0 : _a.pollSoon();
     });
     remote.on("volume", (volume) => {
@@ -677,6 +679,7 @@ class Androidtv extends utils.Adapter {
     });
     adb.on("disconnected", () => {
       runtime.adbConnected = false;
+      runtime.adbReportsApp = false;
       this.cancelNumberSequenceIfDisconnected(runtime);
       if (adbOnly) {
         this.scheduleOffline(runtime);
@@ -712,6 +715,9 @@ class Androidtv extends utils.Adapter {
         await this.setStateChangedAsync(`${id}.power`, result.awake, true);
         await this.refreshAppName(id, result.awake);
       }
+    }
+    if (result.awake) {
+      runtime.adbReportsApp = !!result.currentApp;
     }
     if (result.currentApp) {
       await this.setCurrentApp(id, result.currentApp);

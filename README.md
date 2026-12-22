@@ -160,7 +160,7 @@ Bug reports and ideas in the [issues](https://github.com/Schimi1983/ioBroker.and
 ### **WORK IN PROGRESS**
 
 - (Schimi) Playback info (title, play/pause) works with newer Android versions again (#22)
-- (Schimi) With ADB the running app is also read via ADB for the device type "with title and play/pause" (#22)
+- (Schimi) Device type "with title and play/pause": the running app is now read via ADB, which is more reliable (#22)
 
 ### 0.4.0 (2026-12-09)
 
