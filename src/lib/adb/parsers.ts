@@ -122,7 +122,8 @@ export function parseMediaSessions(text: string, nowMs?: number, preferApp?: str
         if (line.startsWith('active=')) {
             current.active = line === 'active=true';
         } else if (line.startsWith('state=PlaybackState')) {
-            const st = /\bstate=(\d+)/.exec(line.slice('state=PlaybackState'.length));
+            // older Android: "state=3", newer Android: "state=PLAYING(3)"
+            const st = /\bstate=(?:[A-Z_]+\()?(\d+)/.exec(line.slice('state=PlaybackState'.length));
             // "{state=3, position=24000, buffered position=…" – the first match is the playback position
             const pos = /\bposition=(-?\d+)/.exec(line);
             const upd = /\bupdated=(\d+)/.exec(line);

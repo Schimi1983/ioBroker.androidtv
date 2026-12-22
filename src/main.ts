@@ -38,6 +38,8 @@ interface DeviceRuntime {
     adb?: AdbDevice;
     remoteConnected: boolean;
     adbConnected: boolean;
+    /** The last ADB poll delivered the foreground app: reports of the remote protocol are ignored meanwhile */
+    adbReportsApp?: boolean;
     adbAuthPending: boolean;
     pairingRequired: boolean;
     muted: boolean | undefined;
@@ -707,7 +709,10 @@ class Androidtv extends utils.Adapter {
             }
         });
         remote.on('currentApp', app => {
-            void this.setCurrentApp(id, app);
+            // Some devices name the remote service instead of the app here, so the app found by ADB has priority
+            if (!runtime.adbReportsApp) {
+                void this.setCurrentApp(id, app);
+            }
             runtime.adb?.pollSoon();
         });
         remote.on('volume', volume => {
@@ -784,6 +789,7 @@ class Androidtv extends utils.Adapter {
         });
         adb.on('disconnected', () => {
             runtime.adbConnected = false;
+            runtime.adbReportsApp = false;
             this.cancelNumberSequenceIfDisconnected(runtime);
             if (adbOnly) {
                 this.scheduleOffline(runtime);
@@ -822,9 +828,13 @@ class Androidtv extends utils.Adapter {
                 await this.setStateChangedAsync(`${id}.power`, result.awake, true);
                 await this.refreshAppName(id, result.awake);
             }
-            if (result.currentApp) {
-                await this.setCurrentApp(id, result.currentApp);
-            }
+        }
+        // Also with the remote protocol, see the handler of its event "currentApp"
+        if (result.awake) {
+            runtime.adbReportsApp = !!result.currentApp;
+        }
+        if (result.currentApp) {
+            await this.setCurrentApp(id, result.currentApp);
         }
         if (result.awake === false) {
             await this.setMediaStates(id, null);

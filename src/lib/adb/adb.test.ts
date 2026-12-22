@@ -209,6 +209,12 @@ describe('adb parsers', () => {
         expect(parseMediaSessions('')).to.equal(null);
     });
 
+    it('understands the playback state with name of newer Android versions', () => {
+        const named = MEDIA_PLAYING.replace('{state=3', '{state=PLAYING(3)').replace('{state=2', '{state=PAUSED(2)');
+        expect(parseMediaSessions(named)).to.deep.equal(parseMediaSessions(MEDIA_PLAYING));
+        expect(parseMediaSessions(named.replace('PLAYING(3)', 'PAUSED(2)'))?.state).to.equal('pause');
+    });
+
     it('parses the combined poll output and skips details while asleep', () => {
         const awake = [
             '  mWakefulness=Awake',
