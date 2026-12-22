@@ -157,6 +157,11 @@ Bug reports and ideas in the [issues](https://github.com/Schimi1983/ioBroker.and
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+
+- (Schimi) Playback info (title, play/pause) works with newer Android versions again (#22)
+- (Schimi) With ADB the running app is also read via ADB for the device type "with title and play/pause" (#22)
+
 ### 0.4.0 (2026-12-09)
 
 - (@Voodoo2man) Added remote buttons (colour keys, guide, inputs/HDMI 1–4, TV, subtitles, audio track, enter) and `sendNumber` for channel numbers

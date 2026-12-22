@@ -712,9 +712,9 @@ class Androidtv extends utils.Adapter {
         await this.setStateChangedAsync(`${id}.power`, result.awake, true);
         await this.refreshAppName(id, result.awake);
       }
-      if (result.currentApp) {
-        await this.setCurrentApp(id, result.currentApp);
-      }
+    }
+    if (result.currentApp) {
+      await this.setCurrentApp(id, result.currentApp);
     }
     if (result.awake === false) {
       await this.setMediaStates(id, null);

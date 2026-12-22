@@ -85,7 +85,7 @@ function parseMediaSessions(text, nowMs, preferApp) {
     if (line.startsWith("active=")) {
       current.active = line === "active=true";
     } else if (line.startsWith("state=PlaybackState")) {
-      const st = /\bstate=(\d+)/.exec(line.slice("state=PlaybackState".length));
+      const st = /\bstate=(?:[A-Z_]+\()?(\d+)/.exec(line.slice("state=PlaybackState".length));
       const pos = /\bposition=(-?\d+)/.exec(line);
       const upd = /\bupdated=(\d+)/.exec(line);
       const spd = /\bspeed=(-?[\d.]+)/.exec(line);
