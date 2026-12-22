@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "androidtv",
-    "version": "0.4.0",
+    "version": "0.4.1",
     "news": {
+      "0.4.1": {
+        "en": "Playback info (title, play/pause) works with newer Android versions again (#22)\nDevice type \"with title and play/pause\": the running app is now read via ADB, which is more reliable (#22)",
+        "de": "Wiedergabe-Infos (Titel, Play/Pause) funktionieren wieder mit neueren Android-Versionen (#22)\nGerätetyp „mit Titel und Play/Pause“: Die laufende App wird jetzt über ADB gelesen, das ist zuverlässiger (#22)",
+        "ru": "Информация о воспроизведении (название, воспроизведение/пауза) снова работает в новых версиях Android (#22)\nТип устройства «с заголовком и воспроизведением/паузой»: запущенное приложение теперь читается через ADB, что более надежно (#22)",
+        "pt": "As informações de reprodução (título, reproduzir/pausar) voltam a funcionar com versões mais recentes do Android (#22)\nTipo “com título e play/pause”: o app em execução agora é lido via ADB, que é mais confiável (#22)",
+        "nl": "Afspeelinformatie (titel, afspelen/pauze) werkt weer met nieuwere Android-versies (#22)\nApparaattype „met titel en afspelen/pauze”: de actieve app wordt nu gelezen via ADB, wat betrouwbaarder is (#22)",
+        "fr": "Les infos de lecture (titre, lecture/pause) fonctionnent à nouveau avec les versions récentes d'Android (#22)\nType d'appareil « avec titre et lecture/pause » : l'app en cours se lit désormais via ADB, plus fiable (#22)",
+        "it": "Le info di riproduzione (titolo, play/pausa) funzionano di nuovo con le versioni più recenti di Android (#22)\nTipo di dispositivo «con titolo e play/pausa»: ora l'app è letta via ADB, più affidabile (#22)",
+        "es": "La información de reproducción (título, reproducción/pausa) vuelve a funcionar con las nuevas versiones de Android (#22)\nTipo de dispositivo «con título y reproducción/pausa»: la aplicación en ejecución ahora se lee por ADB, que es más fiable (#22)",
+        "pl": "Informacje o odtwarzaniu (tytuł, odtwarzanie/pauza) znów działają z nowszymi wersjami Androida (#22)\nTyp urządzenia „z tytułem i odtwarzaniem/pauzą”: uruchomiona aplikacja jest teraz odczytywana przez ADB, co jest bardziej niezawodne (#22)",
+        "uk": "Інформація про відтворення (назва, відтворення/пауза) знову працює з новими версіями Android (#22)\nТип пристрою «із заголовком та відтворення/паузою»: запущений додаток тепер читається через ADB, що є більш надійним (#22)",
+        "zh-cn": "播放信息（标题、播放/暂停）再次适用于较新的 Android 版本 (#22)\n设备类型 “带有标题和播放/暂停”：正在运行的应用程序现在可通过 ADB 读取，这更可靠 (#22)"
+      },
       "0.4.0": {
         "en": "Added remote buttons (colour keys, guide, inputs/HDMI 1–4, TV, subtitles, audio track, enter) and `sendNumber` for channel numbers\nAdded the button \"Search devices\": finds Android TV / Google TV devices in the network and fills in the device settings\nAdded the message \"help\": a description of all messages and data points for AI agents (e.g. pi-agent), and `common.supportedMessages.help`\n`currentAppName` shows \"ORF ON\" on Fire TV\nClearer log hint when an app ID is started without ADB\nSetup hint: some TVs (e.g. Philips) also need USB debugging\nDevices tab: explains that the switch on a card enables/disables the device in the adapter, not the TV\nPlayback info: if several apps report playback, the app in the foreground wins; changes of the playback info are written to the debug log",
         "de": "Fernbedienungstasten (Farbtasten, Guide, Eingänge/HDMI 1—4, TV, Untertitel, Ton, Enter) und `sendNumber` für Kanalnummern\nButton „Geräte suchen“ hinzugefügt: findet Android TV/Google TV-Geräte im Netzwerk und füllt die Geräteeinstellungen aus\nNachricht „help“ hinzugefügt: Beschreibung aller Nachrichten und Datenpunkte für KI-Agenten (z. B. pi-agent) und `common.supportedMessages.help`\n`currentAppName` zeigt „ORF ON“ auf Fire TV\nKlarerer Loghinweis beim Start einer App ID ohne ADB\nSetup-Tipp: Manche TVs (z. B. Philips) brauchen USB-Debugging\nTab Geräte: Erklärt, dass der Kartenschalter das Gerät im Adapter aktiviert/deaktiviert, nicht den Fernseher\nPlayback Info: Wenn mehrere Apps Playback melden, gewinnt die App im Vordergrund; Änderungen werden ins Debug-Log geschrieben",
@@ -80,19 +93,6 @@
         "pl": "Wake-on-LAN: `power` = włączenie włącza także urządzenia w trybie głębokiego czuwania bez sieci (wprowadź adres MAC w ustawieniach urządzenia; opcjonalny adres transmisji w ustawieniach eksperta)\nSzybsze ponowne połączenie po Wake-on-LAN",
         "uk": "Wake-on-LAN: `power` = on також вмикає пристрої в глибокому режимі очікування без мережі (введіть MAC-адресу в налаштуваннях пристрою; додаткова адреса трансляції в налаштуваннях експерта)\nШвидше повторне підключення після Wake-on-LAN",
         "zh-cn": "Wake-on-LAN：`power` = on 还能开启没有网络的深度待机设备（在设备设置中输入 MAC 地址；在专家设置中输入可选广播地址）\n局域网唤醒后更快地重新连接"
-      },
-      "0.1.2": {
-        "en": "Repository checker: removed news entry of the unpublished version 0.0.1, added CHANGELOG_OLD.md",
-        "de": "Repository-Checker: Newseintrag 0.0.1 entfernt, Changelog_OLD.md hinzugefügt",
-        "ru": "Проверка репозитория: удалена запись новостей неопубликованной версии 0.0.1, добавлена запись Changelog_old.md",
-        "pt": "Verificador de repositório: removeu a notícia da versão inédita 0.0.1 e adicionou CHANGELOG_OLD.md",
-        "nl": "Repository checker: nieuwsbericht van de ongepubliceerde versie 0.0.1 verwijderd, Changelog_old.md toegevoegd",
-        "fr": "Vérificateur de dépôt : entrée de news supprimée de la version inédite 0.0.1, ajoutée CHANGELOG_OLD.md",
-        "it": "Repository Checker: rimossa la notizia inedita 0.0.1, aggiunto changelog_old.md",
-        "es": "Comprobador de repositorios: se eliminó la noticia de la versión 0.0.1, se añadió ChangeLog_old.md",
-        "pl": "Sprawdzanie repozytorium: usunięto wpis wiadomości nieopublikowanej wersji 0.0.1, dodano Changelog_old.md",
-        "uk": "Перевірка сховища: видалено запис новин неопублікованої версії 0.0.1, додано changelog_old.md",
-        "zh-cn": "存储库检查器：删除了未发布版本 0.0.1 的新闻条目，添加了 ChangeLog_old.md"
       }
     },
     "titleLang": {

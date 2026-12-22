@@ -157,7 +157,7 @@ Bug reports and ideas in the [issues](https://github.com/Schimi1983/ioBroker.and
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.4.1 (2026-12-22)
 
 - (Schimi) Playback info (title, play/pause) works with newer Android versions again (#22)
 - (Schimi) Device type "with title and play/pause": the running app is now read via ADB, which is more reliable (#22)
@@ -193,11 +193,6 @@ Bug reports and ideas in the [issues](https://github.com/Schimi1983/ioBroker.and
 ### 0.2.2 (2026-10-31)
 
 - (Schimi) Object names translated into all 11 languages
-
-### 0.2.1 (2026-10-31)
-
-- (Schimi) Clearer error text for an invalid MAC address, translated into all languages
-- (Schimi) Fast forward and rewind buttons use the official roles `button.fastforward` / `button.fastreverse`
 
 Older changes: [CHANGELOG_OLD.md](CHANGELOG_OLD.md)
 

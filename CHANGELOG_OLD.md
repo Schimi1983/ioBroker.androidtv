@@ -1,4 +1,9 @@
 # Older changes
+## 0.2.1 (2026-10-31)
+
+- (Schimi) Clearer error text for an invalid MAC address, translated into all languages
+- (Schimi) Fast forward and rewind buttons use the official roles `button.fastforward` / `button.fastreverse`
+
 ## 0.2.0 (2026-10-29)
 
 - (Schimi) Wake-on-LAN: `power` = on also switches on devices in deep standby without network (enter the MAC address in the device settings; optional broadcast address in the expert settings)
