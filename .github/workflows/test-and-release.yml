@@ -43,7 +43,11 @@ jobs:
     strategy:
       matrix:
         node-version: [22.x, 24.x, 26.x]
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
+        # macOS runners are scarce and blocked updates and releases, so only one Node.js version is tested there
+        include:
+          - node-version: 24.x
+            os: macos-latest
 
     steps:
       - uses: ioBroker/testing-action-adapter@v1
