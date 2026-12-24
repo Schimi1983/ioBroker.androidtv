@@ -1,29 +1,32 @@
-import { expect } from 'chai';
+import assert from 'node:assert/strict';
 import { createSocket } from 'node:dgram';
 import { magicPacket, parseMac, sendWakeOnLan, wolTargets } from './wol';
 
 describe('wake-on-lan', () => {
     it('parses MAC addresses in common notations', () => {
-        expect(parseMac('AA:bb:cc:dd:ee:ff')?.toString('hex')).to.equal('aabbccddeeff');
-        expect(parseMac('aa-bb-cc-dd-ee-ff')?.toString('hex')).to.equal('aabbccddeeff');
-        expect(parseMac('aabbccddeeff')?.toString('hex')).to.equal('aabbccddeeff');
-        expect(parseMac('00:00:00:00:00:00')).to.equal(undefined);
-        expect(parseMac('aa:bb')).to.equal(undefined);
-        expect(parseMac(undefined)).to.equal(undefined);
+        assert.equal(parseMac('AA:bb:cc:dd:ee:ff')?.toString('hex'), 'aabbccddeeff');
+        assert.equal(parseMac('aa-bb-cc-dd-ee-ff')?.toString('hex'), 'aabbccddeeff');
+        assert.equal(parseMac('aabbccddeeff')?.toString('hex'), 'aabbccddeeff');
+        assert.equal(parseMac('00:00:00:00:00:00'), undefined);
+        assert.equal(parseMac('aa:bb'), undefined);
+        assert.equal(parseMac(undefined), undefined);
     });
 
     it('builds the magic packet', () => {
         const packet = magicPacket(Buffer.from('aabbccddeeff', 'hex'));
-        expect(packet.length).to.equal(102);
-        expect(packet.subarray(0, 6).toString('hex')).to.equal('ffffffffffff');
-        expect(packet.subarray(96).toString('hex')).to.equal('aabbccddeeff');
+        assert.equal(packet.length, 102);
+        assert.equal(packet.subarray(0, 6).toString('hex'), 'ffffffffffff');
+        assert.equal(packet.subarray(96).toString('hex'), 'aabbccddeeff');
     });
 
     it('sends to broadcast, directed broadcast and the device itself', () => {
-        expect(wolTargets('192.168.20.105')).to.have.members(['255.255.255.255', '192.168.20.255', '192.168.20.105']);
-        expect(wolTargets('192.168.20.105', '10.0.0.255')).to.include('10.0.0.255');
-        expect(wolTargets('fd00::5')).to.deep.equal(['fd00::5']);
-        expect(wolTargets('192.168.20.105', 'nonsense')).to.not.include('nonsense');
+        assert.deepEqual(
+            [...wolTargets('192.168.20.105')].sort(),
+            [...['255.255.255.255', '192.168.20.255', '192.168.20.105']].sort(),
+        );
+        assert.ok(wolTargets('192.168.20.105', '10.0.0.255').includes('10.0.0.255'));
+        assert.deepEqual(wolTargets('fd00::5'), ['fd00::5']);
+        assert.ok(!wolTargets('192.168.20.105', 'nonsense').includes('nonsense'));
     });
 
     it('delivers the packet via UDP', async () => {
@@ -32,9 +35,9 @@ describe('wake-on-lan', () => {
         const received = new Promise<Buffer>(resolve => server.once('message', msg => resolve(msg)));
         try {
             const sent = await sendWakeOnLan('aa:bb:cc:dd:ee:ff', ['127.0.0.1'], server.address().port);
-            expect(sent).to.equal(3);
+            assert.equal(sent, 3);
             const msg = await received;
-            expect(msg.length).to.equal(102);
+            assert.equal(msg.length, 102);
         } finally {
             server.close();
         }
@@ -42,8 +45,8 @@ describe('wake-on-lan', () => {
 
     it('rejects invalid MAC addresses', async () => {
         await sendWakeOnLan('xx', ['127.0.0.1']).then(
-            () => expect.fail('accepted'),
-            (e: Error) => expect(e.message).to.match(/Invalid MAC/),
+            () => assert.fail('accepted'),
+            (e: Error) => assert.match(e.message, /Invalid MAC/),
         );
     });
 });

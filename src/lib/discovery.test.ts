@@ -1,4 +1,4 @@
-import { expect } from 'chai';
+import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import {
     ANDROID_TV_REMOTE_SERVICE,
@@ -126,13 +126,13 @@ function scanner(options: Pick<DiscoveryOptions, 'signal' | 'onError'> = {}): Sc
 }
 
 function cleanupWasComplete(scan: Scan): void {
-    expect(scan.sockets).to.have.length(2);
+    assert.equal(scan.sockets.length, 2);
     for (const socket of scan.sockets) {
-        expect(socket.closed).to.equal(true);
-        expect(socket.listenerCount('message')).to.equal(0);
-        expect(socket.listenerCount('error')).to.equal(0);
+        assert.equal(socket.closed, true);
+        assert.equal(socket.listenerCount('message'), 0);
+        assert.equal(socket.listenerCount('error'), 0);
     }
-    expect(scan.timerWasCleared()).to.equal(true);
+    assert.equal(scan.timerWasCleared(), true);
 }
 
 describe('android tv remote discovery', () => {
@@ -143,7 +143,7 @@ describe('android tv remote discovery', () => {
         scan.finish();
 
         const [device] = await scan.promise;
-        expect(device).to.deep.equal({
+        assert.deepEqual(device, {
             serviceName: `Shield.${ANDROID_TV_REMOTE_SERVICE}`,
             hostname: 'living-room.local.',
             address: '192.168.1.42',
@@ -162,7 +162,10 @@ describe('android tv remote discovery', () => {
             connectionTypeSuggestion: 'remote-v2',
         });
         cleanupWasComplete(scan);
-        expect(scan.sockets.every(socket => socket.sent.length === 1)).to.equal(true);
+        assert.equal(
+            scan.sockets.every(socket => socket.sent.length === 1),
+            true,
+        );
     });
 
     it('combines partial records received before and after the PTR announcement', async () => {
@@ -180,7 +183,7 @@ describe('android tv remote discovery', () => {
         scan.sockets[0].emit('message', response([rr(ANDROID_TV_REMOTE_SERVICE, 12, wireName(service))]));
         scan.finish();
 
-        expect(await scan.promise).to.deep.equal([
+        assert.deepEqual(await scan.promise, [
             {
                 serviceName: service,
                 hostname: host,
@@ -201,7 +204,7 @@ describe('android tv remote discovery', () => {
         scan.sockets[0].emit('message', response([rr(ANDROID_TV_REMOTE_SERVICE, 12, wireName(service))]));
         scan.finish();
 
-        expect(await scan.promise).to.deep.equal([
+        assert.deepEqual(await scan.promise, [
             { serviceName: service, addresses: [], txtMetadata: {}, connectionTypeSuggestion: 'remote-v2' },
         ]);
         cleanupWasComplete(scan);
@@ -222,10 +225,10 @@ describe('android tv remote discovery', () => {
         scan.finish();
 
         const [device] = await scan.promise;
-        expect(device.deviceName).to.equal('Living Room');
-        expect(device.macAddress).to.equal(undefined);
-        expect(Object.prototype.hasOwnProperty.call(device.txtMetadata, '__proto__')).to.equal(true);
-        expect(({} as Record<string, string>).safe).to.equal(undefined);
+        assert.equal(device.deviceName, 'Living Room');
+        assert.equal(device.macAddress, undefined);
+        assert.equal(Object.prototype.hasOwnProperty.call(device.txtMetadata, '__proto__'), true);
+        assert.equal(({} as Record<string, string>).safe, undefined);
     });
 
     it('bounds TXT metadata accumulated across response packets', async () => {
@@ -250,8 +253,8 @@ describe('android tv remote discovery', () => {
         const devices = await scan.promise;
         const manyTxt = devices.find(device => device.serviceName === manyEntries)?.txtMetadata ?? {};
         const largeTxt = devices.find(device => device.serviceName === largeEntries)?.txtMetadata ?? {};
-        expect(Object.keys(manyTxt).length).to.be.lessThan(70);
-        expect(Object.keys(largeTxt).length).to.be.lessThan(30);
+        assert.ok(Object.keys(manyTxt).length < 70);
+        assert.ok(Object.keys(largeTxt).length < 30);
         cleanupWasComplete(scan);
     });
 
@@ -281,10 +284,10 @@ describe('android tv remote discovery', () => {
                 connectionTypeSuggestion: 'remote-v2',
             },
         ]);
-        expect(device.serviceName).to.equal(`Living room.${ANDROID_TV_REMOTE_SERVICE}`);
-        expect(device.deviceName).to.equal('TV');
-        expect(device.addresses).to.deep.equal(['192.168.1.42']);
-        expect(
+        assert.equal(device.serviceName, `Living room.${ANDROID_TV_REMOTE_SERVICE}`);
+        assert.equal(device.deviceName, 'TV');
+        assert.deepEqual(device.addresses, ['192.168.1.42']);
+        assert.equal(
             deduplicateAndroidTvs([
                 {
                     serviceName: `One.${ANDROID_TV_REMOTE_SERVICE}`,
@@ -298,8 +301,9 @@ describe('android tv remote discovery', () => {
                     txtMetadata: {},
                     connectionTypeSuggestion: 'remote-v2',
                 },
-            ]),
-        ).to.have.length(1);
+            ]).length,
+            1,
+        );
 
         const aliasChain = deduplicateAndroidTvs([
             {
@@ -327,8 +331,8 @@ describe('android tv remote discovery', () => {
                 connectionTypeSuggestion: 'remote-v2',
             },
         ]);
-        expect(aliasChain).to.have.length(1);
-        expect(excludeConfiguredAndroidTvs(aliasChain, ['alias.local'])).to.deep.equal([]);
+        assert.equal(aliasChain.length, 1);
+        assert.deepEqual(excludeConfiguredAndroidTvs(aliasChain, ['alias.local']), []);
     });
 
     it('filters configured hostnames and canonical IPv6 addresses', () => {
@@ -349,8 +353,8 @@ describe('android tv remote discovery', () => {
                 connectionTypeSuggestion: 'remote-v2',
             },
         ];
-        expect(excludeConfiguredAndroidTvs(configured, ['LIVING-ROOM.local', '192.168.1.43'])).to.deep.equal([]);
-        expect(excludeConfiguredAndroidTvs(configured, ['2001:0db8:0000:0000:0000:0000:0000:0001'])).to.deep.equal([
+        assert.deepEqual(excludeConfiguredAndroidTvs(configured, ['LIVING-ROOM.local', '192.168.1.43']), []);
+        assert.deepEqual(excludeConfiguredAndroidTvs(configured, ['2001:0db8:0000:0000:0000:0000:0000:0001']), [
             configured[1],
         ]);
     });
@@ -364,13 +368,15 @@ describe('android tv remote discovery', () => {
             txtMetadata: {},
             connectionTypeSuggestion: 'remote-v2',
         };
-        expect(getDiscoveredDeviceHost(base)).to.equal('living-room.local');
-        expect(getDiscoveredDeviceHost({ ...base, hostname: 'bad host.local.' })).to.equal(undefined);
-        expect(getDiscoveredDeviceHost({ ...base, addresses: ['2001:db8::1'] })).to.equal('2001:db8::1');
-        expect(getDiscoveredDeviceHost({ ...base, address: 'fe80::1', addresses: ['fe80::1'] })).to.equal(
+        assert.equal(getDiscoveredDeviceHost(base), 'living-room.local');
+        assert.equal(getDiscoveredDeviceHost({ ...base, hostname: 'bad host.local.' }), undefined);
+        assert.equal(getDiscoveredDeviceHost({ ...base, addresses: ['2001:db8::1'] }), '2001:db8::1');
+        assert.equal(
+            getDiscoveredDeviceHost({ ...base, address: 'fe80::1', addresses: ['fe80::1'] }),
             'living-room.local',
         );
-        expect(getDiscoveredDeviceHost({ ...base, hostname: '', address: 'fe80::1', addresses: ['fe80::1'] })).to.equal(
+        assert.equal(
+            getDiscoveredDeviceHost({ ...base, hostname: '', address: 'fe80::1', addresses: ['fe80::1'] }),
             undefined,
         );
     });
@@ -382,8 +388,8 @@ describe('android tv remote discovery', () => {
         scan.sockets[1].emit('message', response(validRecords()));
         scan.finish();
 
-        expect(await scan.promise).to.have.length(1);
-        expect(errors).to.deep.equal(['udp4: IPv4 bind failed']);
+        assert.equal((await scan.promise).length, 1);
+        assert.deepEqual(errors, ['udp4: IPv4 bind failed']);
         cleanupWasComplete(scan);
     });
 
@@ -392,7 +398,7 @@ describe('android tv remote discovery', () => {
         const scan = scanner({ signal: controller.signal });
         controller.abort();
 
-        expect(await scan.promise).to.deep.equal([]);
+        assert.deepEqual(await scan.promise, []);
         cleanupWasComplete(scan);
     });
 
@@ -401,9 +407,12 @@ describe('android tv remote discovery', () => {
         scan.finish();
         scan.sockets[0].emit('message', response(validRecords()));
 
-        expect(await scan.promise).to.deep.equal([]);
+        assert.deepEqual(await scan.promise, []);
         cleanupWasComplete(scan);
         scan.finish();
-        expect(scan.sockets.every(socket => socket.closed)).to.equal(true);
+        assert.equal(
+            scan.sockets.every(socket => socket.closed),
+            true,
+        );
     });
 });

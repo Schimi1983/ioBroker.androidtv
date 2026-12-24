@@ -1,4 +1,4 @@
-import { expect } from 'chai';
+import assert from 'node:assert/strict';
 import { KEY_CODES } from './keycodes';
 import { resolveKeyCode } from './remote';
 import { DEVICE_STATES, KEY_BUTTONS } from './states';
@@ -23,17 +23,20 @@ const REQUESTED_BUTTONS: ReadonlyArray<[string, string]> = [
 describe('remote key state definitions', () => {
     it('exposes the requested buttons with their Android key events', () => {
         const buttonMap = new Map(KEY_BUTTONS.map(button => [button.id, button.key]));
-        expect(REQUESTED_BUTTONS.map(([id]) => [id, buttonMap.get(id)])).to.deep.equal(REQUESTED_BUTTONS);
+        assert.deepEqual(
+            REQUESTED_BUTTONS.map(([id]) => [id, buttonMap.get(id)]),
+            REQUESTED_BUTTONS,
+        );
         for (const [, key] of REQUESTED_BUTTONS) {
-            expect(KEY_CODES[key], `${key} must exist in keycodes.ts`).to.be.a('number');
+            assert.equal(typeof KEY_CODES[key], 'number', `${key} must exist in keycodes.ts`);
         }
         for (const digit of '0123456789') {
-            expect(resolveKeyCode(`KEYCODE_${digit}`)).to.equal(KEY_CODES[digit]);
+            assert.equal(resolveKeyCode(`KEYCODE_${digit}`), KEY_CODES[digit]);
         }
     });
 
     it('defines sendNumber as one writable string state', () => {
         const state = DEVICE_STATES.find(definition => definition.id === 'sendNumber');
-        expect(state?.common).to.include({ type: 'string', read: false, write: true });
+        assert.partialDeepStrictEqual(state?.common, { type: 'string', read: false, write: true });
     });
 });
