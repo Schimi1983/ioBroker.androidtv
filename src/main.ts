@@ -23,7 +23,7 @@ import { discoverAndroidTvs } from './lib/discovery';
 import { NumberKeySequencer } from './lib/number-key-sequencer';
 import { ADB_STATES, DEVICE_STATES, KEY_BUTTONS, type StateDefinition } from './lib/states';
 import type { Timers } from './lib/timers';
-import { ToggleTarget } from './lib/toggle-target';
+import { needsMuteKey, ToggleTarget } from './lib/toggle-target';
 import { sendWakeOnLan, wolTargets } from './lib/wol';
 
 type DeviceConfig = ioBroker.AdapterConfig['devices'][number];
@@ -46,11 +46,13 @@ interface DeviceRuntime {
     pairingRequired: boolean;
     /** Last reported mute state; if the device does not report it, the target of the last VOLUME_MUTE key */
     muted: boolean | undefined;
+    /** `muted` is such a target and was not reported */
+    mutedAssumed?: boolean;
     /** The device controls the volume itself, so it will report a changed mute state */
     reportsMute?: boolean;
     /** POWER key sent via the remote protocol, not reported back yet */
     powerKey: ToggleTarget;
-    /** VOLUME_MUTE key sent via the remote protocol, not reported back yet */
+    /** VOLUME_MUTE key sent, not reported back yet (via ADB there is no report) */
     muteKey: ToggleTarget;
     /** Running time limits for the reaction of the device to a command, by state id */
     confirmTimers: { power?: ioBroker.Timeout; muted?: ioBroker.Timeout };
@@ -756,6 +758,7 @@ class Androidtv extends utils.Adapter {
         });
         remote.on('volume', volume => {
             runtime.muted = volume.muted;
+            runtime.mutedAssumed = false;
             runtime.muteKey.reported(volume.muted);
             // @KI_HINWEIS: max = 0 meldet z. B. die SHIELD, wenn die Lautstärke per HDMI-CEC am TV/AVR geregelt wird
             // (Feldtest). Dann gibt es keinen eigenen Pegel → null statt einer irreführenden 0.
@@ -1269,6 +1272,9 @@ class Androidtv extends utils.Adapter {
                     throw new Error(`unknown key "${key}"`);
                 }
                 await this.sendKey(device, key);
+                if (device.mutedAssumed && resolveKeyCode(key) === resolveKeyCode('VOLUME_MUTE')) {
+                    device.muted = !device.muted; // the assumption has to follow, the device reports nothing
+                }
                 ack();
                 return;
             }
@@ -1391,32 +1397,30 @@ class Androidtv extends utils.Adapter {
      * @param ack - Acknowledges the command immediately
      */
     private async setMuted(device: DeviceRuntime, wanted: boolean, ack: () => void): Promise<void> {
-        // Unknown counts as not muted, otherwise "false" would mute the device
-        if ((device.muteKey.expected(device.muted) ?? false) === wanted) {
-            if (!device.muteKey.pending) {
+        const feedback = !!device.remote?.isReady;
+        if (!needsMuteKey(wanted, device.muted, !!device.mutedAssumed, device.muteKey)) {
+            if (!feedback || !device.muteKey.pending) {
                 ack();
             }
             return;
         }
-        const before = device.muted;
-        const feedback = !!device.remote?.isReady;
-        if (feedback) {
-            device.muteKey.sent(wanted);
-        }
+        const { muted, mutedAssumed } = device;
+        device.muteKey.sent(wanted);
         if (!feedback || !device.reportsMute) {
             // Maybe nothing will tell the result, so remember the target: the next command has to toggle from there
             device.muted = wanted;
+            device.mutedAssumed = true;
         }
         try {
             await this.sendKey(device, 'VOLUME_MUTE');
         } catch (e) {
             device.muteKey.clear();
-            device.muted = before;
+            device.muted = muted;
+            device.mutedAssumed = mutedAssumed;
             throw e;
         }
-        if (feedback) {
-            this.confirmLater(device, 'muted', MUTE_FEEDBACK_MS);
-        } else if (device.muted === wanted) {
+        this.confirmLater(device, 'muted', MUTE_FEEDBACK_MS);
+        if (!feedback && device.muted === wanted) {
             ack();
         }
     }

@@ -54,3 +54,25 @@ export class ToggleTarget {
         this.target = undefined;
     }
 }
+
+/**
+ * Whether the VOLUME_MUTE key has to be sent to mute or unmute the device.
+ *
+ * @param wanted - Desired state
+ * @param muted - Known mute state, undefined counts as not muted (otherwise "false" would mute the device)
+ * @param assumed - Whether `muted` is only the target of an earlier key, because the device does not report it
+ * @param key - Key sent before that may still be on its way
+ */
+export function needsMuteKey(
+    wanted: boolean,
+    muted: boolean | undefined,
+    assumed: boolean,
+    key: ToggleTarget,
+): boolean {
+    // The device may have been unmuted with its own remote control since then, which the adapter does not notice: the
+    // next "mute" must still work. "false" only takes back what the adapter did.
+    if (wanted && assumed && !key.pending) {
+        return true;
+    }
+    return (key.expected(muted) ?? false) !== wanted;
+}

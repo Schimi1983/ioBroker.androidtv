@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { TOGGLE_FEEDBACK_MS, ToggleTarget } from './toggle-target';
+import { needsMuteKey, TOGGLE_FEEDBACK_MS, ToggleTarget } from './toggle-target';
 
 /** Simulated TV side: key presses are counted, the clock is set by the test. */
 function setup(): {
@@ -65,5 +65,27 @@ describe('toggle keys', () => {
         assert.equal(target.expected(false), false);
         assert.equal(target.expected(undefined), undefined);
         assert.equal(command(false, true), true);
+    });
+});
+
+describe('mute key', () => {
+    it('follows the reported state and never mutes a device on "false"', () => {
+        const { target } = setup();
+        assert.equal(needsMuteKey(true, true, false, target), false);
+        assert.equal(needsMuteKey(true, false, false, target), true);
+        assert.equal(needsMuteKey(false, true, false, target), true);
+        assert.equal(needsMuteKey(false, false, false, target), false);
+        assert.equal(needsMuteKey(true, undefined, false, target), true);
+        assert.equal(needsMuteKey(false, undefined, false, target), false);
+    });
+
+    it('mutes a device without mute report again, it may have been unmuted elsewhere', () => {
+        const { clock, target } = setup();
+        target.sent(true);
+        assert.equal(needsMuteKey(true, true, true, target), false); // the key is still on its way
+        clock.now += TOGGLE_FEEDBACK_MS;
+        assert.equal(needsMuteKey(true, true, true, target), true);
+        assert.equal(needsMuteKey(false, true, true, target), true);
+        assert.equal(needsMuteKey(false, false, true, target), false);
     });
 });
