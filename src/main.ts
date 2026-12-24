@@ -5,6 +5,7 @@
 import * as utils from '@iobroker/adapter-core';
 import { generateAdbKey, type AdbKey } from './lib/adb/auth';
 import { DEFAULT_ADB_PORT } from './lib/adb/client';
+import { assignAppIds } from './lib/app-ids';
 import { appDisplayName } from './lib/app-names';
 import { AndroidTvDeviceManagement, type DmBridge, type DmDeviceEntry } from './lib/device-management';
 import { AdbDevice } from './lib/adb/device';
@@ -448,14 +449,14 @@ class Androidtv extends utils.Adapter {
                 typeof a.link === 'string' &&
                 a.link.trim() !== '',
         );
-        const appIdsLower = new Set<string>();
-        for (const app of apps) {
-            const id = toId(app.name, this.FORBIDDEN_CHARS);
-            // IDs must be unique case-insensitively ("Netflix" and "netflix" would collide)
-            if (id && !appIdsLower.has(id.toLowerCase())) {
-                appIdsLower.add(id.toLowerCase());
-                this.appsById.set(id, app);
-            }
+        const { byId, withoutId } = assignAppIds(apps, text => toId(text, this.FORBIDDEN_CHARS));
+        for (const [id, app] of byId) {
+            this.appsById.set(id, app);
+        }
+        for (const app of withoutId) {
+            this.log.warn(
+                `App favorite "${app.name}" gets no button: use at least one letter A-Z or digit in its name (tab "App favorites")`,
+            );
         }
         if (devices.some(d => d.enabled !== false && modeOf(d) !== 'remote')) {
             await this.ensureAdbKey();
