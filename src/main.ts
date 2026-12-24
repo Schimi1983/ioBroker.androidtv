@@ -443,6 +443,8 @@ class Androidtv extends utils.Adapter {
     private readonly appNamePower = new Map<string, boolean>();
     /** Disabled devices for which a rejected command was already logged as warning */
     private readonly disabledWarned = new Set<string>();
+    /** Ends a running device search when the instance stops */
+    private readonly discoveryAbort = new AbortController();
     /** Resolves the `ready` promise of the Device Manager bridge at the end of onReady */
     private resolveReady: () => void = () => undefined;
     /** Device Manager (admin "Devices" view); registers its own message handler for `dm:*` commands */
@@ -1455,6 +1457,9 @@ class Androidtv extends utils.Adapter {
     private onMessage(obj: ioBroker.Message): void {
         if (obj?.command === 'help' && obj.callback) {
             this.sendTo(obj.from, obj.command, { help: HELP, commands: COMMANDS }, obj.callback);
+        } else if (obj?.callback && !obj.command.startsWith('dm:')) {
+            // Without an answer the sender would wait until its timeout
+            this.sendTo(obj.from, obj.command, { error: 'unknown command' }, obj.callback);
         }
     }
 
@@ -1566,6 +1571,8 @@ class Androidtv extends utils.Adapter {
                     // @KI_HINWEIS: Adapter-Timer, damit beim Beenden nichts weiterläuft
                     setTimeout: (callback, ms) => this.setTimeout(callback, ms),
                     clearTimeout: timer => this.clearTimeout(timer as ioBroker.Timeout | undefined),
+                    // The adapter timers are gone on unload, so the sockets need their own signal (compact mode)
+                    signal: this.discoveryAbort.signal,
                     onError: (family, error) => this.log.debug(`mDNS ${family} discovery error: ${error.message}`),
                 }),
             saveDevices: devices => {
@@ -1706,6 +1713,7 @@ class Androidtv extends utils.Adapter {
 
     private onUnload(callback: () => void): void {
         try {
+            this.discoveryAbort.abort();
             for (const host of [...this.pairings.keys()]) {
                 this.dropPairing(host);
             }
