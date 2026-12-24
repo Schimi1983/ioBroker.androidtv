@@ -153,6 +153,7 @@
     },
     "loglevel": "info",
     "tier": 3,
+    "nogit": true,
     "mode": "daemon",
     "type": "multimedia",
     "compact": true,
