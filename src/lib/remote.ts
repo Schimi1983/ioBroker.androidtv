@@ -143,7 +143,12 @@ export class RemoteConnection extends EventEmitter<RemoteEvents> {
 
     /** Drops the current connection and reconnects immediately (e.g. after a new pairing). */
     public restart(): void {
+        const wasReady = this.ready;
         this.stop();
+        if (wasReady) {
+            // stop() reports nothing, and the new connection may fail or take a while
+            this.emit('disconnected', 'restart');
+        }
         this.reconnectDelay = this.minDelay;
         this.alertFailures = 0;
         this.silentFailures = 0;

@@ -338,6 +338,35 @@ describe('remote connection: outages', () => {
         }
     });
 
+    it('reports the lost connection on restart() even if the new one fails', async function () {
+        this.timeout(10_000);
+        const tvA = await startTv(pairedTv);
+        const conn = new RemoteConnection({
+            host: '127.0.0.1',
+            port: tvA.port,
+            certificate: client,
+            enableIme: true,
+            reconnectMaxMs: 400,
+            reconnectMinMs: 50,
+        });
+        const reasons: string[] = [];
+        conn.on('disconnected', reason => reasons.push(reason));
+        try {
+            conn.start();
+            await once(conn, 'ready');
+            tvA.server.close(); // no new connections, the existing one stays open
+            conn.restart();
+            assert.deepEqual(reasons, ['restart']);
+            assert.equal(conn.isReady, false);
+            conn.restart(); // not connected: nothing new to report
+            await new Promise(r => setTimeout(r, 300));
+            assert.deepEqual(reasons, ['restart']);
+        } finally {
+            conn.stop();
+            tvA.sockets.forEach(sock => sock.destroy());
+        }
+    });
+
     it('detects a dead link without FIN (unplugged) via the idle timeout and recovers', async function () {
         this.timeout(10_000);
         let connections = 0;
