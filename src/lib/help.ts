@@ -39,7 +39,9 @@ Commands (sendTo androidtv.0):
   Device Manager of admin (adding, pairing, removing devices), for the settings, not for agents.
 
 States (androidtv.0.<device>.*): one device object per TV, its name is the name of the TV in the settings.
-Write the states with ack false.
+Write the states with ack false. Except for the buttons and sendNumber a failed command is confirmed with ack true,
+too: power and muted then hold the real state of the device (after up to 30 s, 90 s with Wake-on-LAN), so read them
+to check the result.
 - power: true switches on, false off (screen on/off); read: is it on. From deep standby only by Wake-on-LAN
   (needs the MAC address in the settings).
 - launchApp: starts an app: a web link (https://www.netflix.com/title, https://www.youtube.com) or an app ID

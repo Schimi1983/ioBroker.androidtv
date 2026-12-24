@@ -63,7 +63,7 @@ Each device appears as `androidtv.0.<name>`:
 | What is playing? | `media.title`, `media.state`, `media.position` (not with *standard*) |
 | Connected? | `info.connected`, readable status in `info.status` |
 
-Use them in scripts, Blockly, scenes or visualizations like any other data point.
+Use them in scripts, Blockly, scenes or visualizations like any other data point. The adapter confirms your commands: `power` and `muted` then show the real state of the device, so they jump back if the device did not react. Why a command failed is in the log.
 
 ### Devices tab
 
@@ -157,6 +157,15 @@ Bug reports and ideas in the [issues](https://github.com/Schimi1983/ioBroker.and
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+
+- (Schimi1983) Commands that could not be carried out (device off, disabled, no reaction) are confirmed: `power` and `muted` then show the real state of the device
+- (Schimi1983) Switching on or muting twice in quick succession no longer switches the device off or unmutes it again; "off" shortly after "on" now works while the TV is still starting
+- (Schimi1983) `muted = false` no longer mutes a device that has not reported its mute state yet
+- (Schimi1983) Device type "with title and play/pause": `power` is also correct while only the ADB connection works
+- (Schimi1983) "Connected" is no longer shown after "Reconnect" if the device cannot be reached
+- (Schimi1983) App favorites with the same name or a name without Latin letters also get a button
+
 ### 0.4.1 (2026-12-22)
 
 - (Schimi) Playback info (title, play/pause) works with newer Android versions again (#22)

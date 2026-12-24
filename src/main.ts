@@ -23,6 +23,7 @@ import { discoverAndroidTvs } from './lib/discovery';
 import { NumberKeySequencer } from './lib/number-key-sequencer';
 import { ADB_STATES, DEVICE_STATES, KEY_BUTTONS, type StateDefinition } from './lib/states';
 import type { Timers } from './lib/timers';
+import { ToggleTarget } from './lib/toggle-target';
 import { sendWakeOnLan, wolTargets } from './lib/wol';
 
 type DeviceConfig = ioBroker.AdapterConfig['devices'][number];
@@ -43,7 +44,16 @@ interface DeviceRuntime {
     adbReportsApp?: boolean;
     adbAuthPending: boolean;
     pairingRequired: boolean;
+    /** Last reported mute state; if the device does not report it, the target of the last VOLUME_MUTE key */
     muted: boolean | undefined;
+    /** The device controls the volume itself, so it will report a changed mute state */
+    reportsMute?: boolean;
+    /** POWER key sent via the remote protocol, not reported back yet */
+    powerKey: ToggleTarget;
+    /** VOLUME_MUTE key sent via the remote protocol, not reported back yet */
+    muteKey: ToggleTarget;
+    /** Running time limits for the reaction of the device to a command, by state id */
+    confirmTimers: { power?: ioBroker.Timeout; muted?: ioBroker.Timeout };
     /** Pending ADB power command: contradicting poll results are ignored until it is reached or expires */
     powerTarget?: { value: boolean; until: number };
     /** Started when the primary connection is lost; resets power/media if the device stays away */
@@ -75,6 +85,11 @@ const CERT_FILE = 'client-certificate.json';
 const ADB_KEY_FILE = 'adb-key.json';
 /** A device that stays unreachable this long is considered off (power=false, media idle). */
 const OFFLINE_GRACE_MS = 30_000;
+/** A device that has not reported the new state after this time has ignored the command (some TVs start slowly). */
+const POWER_FEEDBACK_MS = 30_000;
+const MUTE_FEEDBACK_MS = 10_000;
+/** Time a device gets to start after Wake-on-LAN. */
+const WAKE_TIMEOUT_MS = 90_000;
 
 /**
  * Texts returned to the admin UI (sendTo) and written to `<device>.info.status`, in all admin languages.
@@ -388,6 +403,19 @@ function modeOf(config: DeviceConfig): ConnectionMode {
 }
 
 /**
+ * Text of a command (launchApp, sendText). An emptied state gives an empty text: there is nothing to do.
+ *
+ * @param val - Written value
+ */
+function textOf(val: ioBroker.StateValue): string {
+    const text = val ?? '';
+    if (typeof text !== 'string') {
+        throw new Error(`the value must be a text, but it is a ${typeof text}`);
+    }
+    return text;
+}
+
+/**
  * Whether a launch target is a URL/deep link (has a scheme) rather than a package name.
  *
  * @param target - Link or package name
@@ -413,6 +441,8 @@ class Androidtv extends utils.Adapter {
     private configured: DmDeviceEntry[] = [];
     /** Last screen state used for `currentAppName` per device */
     private readonly appNamePower = new Map<string, boolean>();
+    /** Disabled devices for which a rejected command was already logged as warning */
+    private readonly disabledWarned = new Set<string>();
     /** Resolves the `ready` promise of the Device Manager bridge at the end of onReady */
     private resolveReady: () => void = () => undefined;
     /** Device Manager (admin "Devices" view); registers its own message handler for `dm:*` commands */
@@ -615,6 +645,9 @@ class Androidtv extends utils.Adapter {
             adbAuthPending: false,
             pairingRequired: false,
             muted: undefined,
+            powerKey: new ToggleTarget(),
+            muteKey: new ToggleTarget(),
+            confirmTimers: {},
         };
         if (mode !== 'adb') {
             if (!this.certificate) {
@@ -682,6 +715,8 @@ class Androidtv extends utils.Adapter {
         });
         remote.on('disconnected', reason => {
             runtime.remoteConnected = false;
+            runtime.powerKey.clear();
+            runtime.muteKey.clear();
             this.cancelNumberSequenceIfDisconnected(runtime);
             this.scheduleOffline(runtime);
             this.log.debug(`${label}: disconnected (${reason}), reconnecting`);
@@ -701,6 +736,7 @@ class Androidtv extends utils.Adapter {
             void this.refreshStatus(runtime);
         });
         remote.on('power', on => {
+            runtime.powerKey.reported(on);
             void this.setStateChangedAsync(`${id}.power`, on, true);
             void this.refreshAppName(id, on);
             if (on) {
@@ -718,9 +754,11 @@ class Androidtv extends utils.Adapter {
         });
         remote.on('volume', volume => {
             runtime.muted = volume.muted;
+            runtime.muteKey.reported(volume.muted);
             // @KI_HINWEIS: max = 0 meldet z. B. die SHIELD, wenn die Lautstärke per HDMI-CEC am TV/AVR geregelt wird
             // (Feldtest). Dann gibt es keinen eigenen Pegel → null statt einer irreführenden 0.
             const known = volume.max > 0;
+            runtime.reportsMute = known;
             void this.setDeviceStates(id, {
                 volume: known ? volume.level : null,
                 volumeMax: known ? volume.max : null,
@@ -792,7 +830,7 @@ class Androidtv extends utils.Adapter {
             runtime.adbConnected = false;
             runtime.adbReportsApp = false;
             this.cancelNumberSequenceIfDisconnected(runtime);
-            if (adbOnly) {
+            if (!runtime.remoteConnected) {
                 this.scheduleOffline(runtime);
             }
             this.log.debug(`${label}: ADB disconnected, reconnecting`);
@@ -816,7 +854,8 @@ class Androidtv extends utils.Adapter {
      */
     private async applyPoll(runtime: DeviceRuntime, result: PollResult): Promise<void> {
         const { id } = runtime;
-        if (runtime.mode === 'adb') {
+        // Without the remote connection (ADB only, not paired, service not running) ADB is the only source for power
+        if (!runtime.remoteConnected) {
             const target = runtime.powerTarget;
             // @KI_HINWEIS: Feldtest Fire TV: Eine kurz vor dem Befehl gestartete Abfrage meldete noch den alten
             // Zustand und bestätigte ihn (Flackern true→false). Bis zum Ziel bzw. 5 s danach widersprechende
@@ -868,6 +907,9 @@ class Androidtv extends utils.Adapter {
         }
         runtime.offlineTimer = this.setTimeout(() => {
             runtime.offlineTimer = undefined;
+            if (runtime.adbConnected) {
+                return; // only the remote connection is lost: the ADB polls report the state
+            }
             this.log.debug(`${runtime.label}: unreachable for ${OFFLINE_GRACE_MS / 1000} s - treating as off`);
             void this.setStateChangedAsync(`${runtime.id}.power`, false, true);
             // the last app is meaningless while the device is off (card in the device manager)
@@ -1078,14 +1120,104 @@ class Androidtv extends utils.Adapter {
             return;
         }
         const parts = fullId.slice(this.namespace.length + 1).split('.');
-        const device = this.devices.get(parts[0]);
+        const id = parts[0];
+        const command = parts.slice(1).join('.');
+        const device = this.devices.get(id);
         if (!device) {
+            const disabled = this.configured.find(entry => entry.id === id && !entry.running);
+            if (disabled) {
+                this.log[this.disabledWarned.has(id) ? 'debug' : 'warn'](
+                    `${disabled.config.name || id}: command "${command}" ignored, the device is disabled. Enable it in the instance settings (tab "Devices").`,
+                );
+                this.disabledWarned.add(id);
+                void this.confirmActual(id, command, state.val);
+            }
             return;
         }
-        const command = parts.slice(1).join('.');
-        this.handleCommand(device, command, state).catch((e: Error) =>
-            this.log.warn(`${device.config.name || device.id}: command "${command}" failed: ${e.message}`),
-        );
+        this.handleCommand(device, command, state).catch((e: Error) => {
+            this.log.warn(`${device.config.name || device.id}: command "${command}" failed: ${e.message}`);
+            // Stopping the instance also aborts running commands, that says nothing about the device
+            if (this.isRunning(device)) {
+                void this.confirmActual(id, command, state.val, device);
+            }
+        });
+    }
+
+    private isRunning(device: DeviceRuntime): boolean {
+        return this.devices.get(device.id) === device;
+    }
+
+    /**
+     * Confirms a command that was not carried out with the value the device really has. Otherwise the wanted value
+     * would stay in the state as if the device had it.
+     *
+     * @param id - Device id
+     * @param command - State id relative to the device
+     * @param written - Value written by the user
+     * @param device - Device runtime, undefined for a disabled device
+     */
+    private async confirmActual(
+        id: string,
+        command: string,
+        written: ioBroker.StateValue,
+        device?: DeviceRuntime,
+    ): Promise<void> {
+        let val: ioBroker.StateValue;
+        switch (command) {
+            case 'power':
+                if (device?.remote?.isReady) {
+                    val = device.remote.isOn ?? false;
+                } else if (device?.adb?.isReady) {
+                    device.powerTarget = undefined;
+                    device.adb.pollSoon(); // the poll writes the current value
+                    return;
+                } else if (device?.offlineTimer) {
+                    return; // connection just lost: the reconnect or the end of the grace time writes the value
+                } else {
+                    val = false;
+                }
+                break;
+            case 'muted':
+                val = device?.muted ?? false;
+                break;
+            case 'launchApp':
+            case 'sendKey':
+            case 'sendText':
+                val = String(written ?? ''); // the device has no value for these, they are just done
+                break;
+            default:
+                return; // buttons and sendNumber cannot be read, nobody waits for a value
+        }
+        try {
+            await this.setState(`${id}.${command}`, { val, ack: true });
+        } catch (e) {
+            this.log.debug(`${id}: cannot confirm "${command}": ${(e as Error).message}`);
+        }
+    }
+
+    /**
+     * Waits for the device to report the result of a command, which confirms it. If nothing comes, the command is
+     * confirmed with the value the device really has.
+     *
+     * @param device - Device
+     * @param command - State id relative to the device
+     * @param timeoutMs - Time limit for the reaction
+     */
+    private confirmLater(device: DeviceRuntime, command: 'power' | 'muted', timeoutMs: number): void {
+        if (!this.isRunning(device)) {
+            return;
+        }
+        this.clearTimeout(device.confirmTimers[command]);
+        device.confirmTimers[command] = this.setTimeout(() => {
+            this.getStateAsync(`${device.id}.${command}`)
+                .then(state => {
+                    if (state && !state.ack && this.isRunning(device)) {
+                        this.log.debug(`${device.label}: no reaction to ${command}=${state.val}`);
+                        return this.confirmActual(device.id, command, state.val, device);
+                    }
+                })
+                .catch((e: Error) => this.log.debug(`${device.label}: cannot check "${command}": ${e.message}`));
+        }, timeoutMs);
     }
 
     /**
@@ -1119,21 +1251,16 @@ class Androidtv extends utils.Adapter {
                 await this.setPower(device, !!state.val, ack);
                 return;
             case 'muted':
-                if (device.muted === !!state.val) {
-                    ack();
-                } else {
-                    await this.sendKey(device, 'VOLUME_MUTE');
-                    if (!device.remote?.isReady) {
-                        ack(); // ADB has no mute feedback
-                    }
-                }
+                await this.setMuted(device, !!state.val, ack);
                 return;
-            case 'launchApp':
-                if (typeof state.val === 'string' && state.val.trim()) {
-                    await this.launch(device, state.val);
-                    ack();
+            case 'launchApp': {
+                const target = textOf(state.val);
+                if (target.trim()) {
+                    await this.launch(device, target);
                 }
+                ack();
                 return;
+            }
             case 'sendKey': {
                 const key = state.val === null || state.val === undefined ? '' : String(state.val);
                 if (resolveKeyCode(key) === undefined) {
@@ -1148,18 +1275,20 @@ class Androidtv extends utils.Adapter {
                     ack();
                 }
                 return;
-            case 'sendText':
-                if (typeof state.val === 'string' && state.val !== '') {
+            case 'sendText': {
+                const text = textOf(state.val);
+                if (text) {
                     if (device.remote?.isReady && device.config.enableIme !== false) {
-                        device.remote.sendText(state.val);
+                        device.remote.sendText(text);
                     } else if (device.adb?.isReady) {
-                        await device.adb.sendText(state.val);
+                        await device.adb.sendText(text);
                     } else {
                         throw new Error('not connected');
                     }
-                    ack();
                 }
+                ack();
                 return;
+            }
             default:
                 this.log.debug(`Ignoring write to read-only or unknown state ${device.id}.${command}`);
         }
@@ -1214,19 +1343,25 @@ class Androidtv extends utils.Adapter {
 
     /**
      * Switches the device on/off. Remote v2 only knows the POWER toggle, ADB has idempotent WAKEUP/SLEEP.
-     * The ack is set by the state feedback of the device (remote_start or ADB poll).
+     * The ack is set by the state feedback of the device (remote_start or ADB poll), without feedback after a time
+     * limit.
      *
      * @param device - Target device
      * @param wanted - Desired state
      * @param ack - Acknowledges the command immediately
      */
     private async setPower(device: DeviceRuntime, wanted: boolean, ack: () => void): Promise<void> {
+        if (!wanted) {
+            device.wakePendingUntil = undefined; // a device still waking up must not be switched on afterwards
+        }
         if (device.remote?.isReady) {
             // @KI_HINWEIS: Nur senden, wenn der vom TV gemeldete Zustand abweicht (Toggle-Taste).
-            if (device.remote.isOn === wanted) {
-                ack();
-            } else {
+            if (device.powerKey.expected(device.remote.isOn) !== wanted) {
                 device.remote.sendKey('POWER');
+                device.powerKey.sent(wanted);
+                this.confirmLater(device, 'power', POWER_FEEDBACK_MS);
+            } else if (!device.powerKey.pending) {
+                ack(); // with a key on its way, the report of the TV confirms the command
             }
             if (!wanted) {
                 // HDMI-CEC can wake the device again right away without Remote v2 reporting it
@@ -1236,10 +1371,51 @@ class Androidtv extends utils.Adapter {
         } else if (device.adb?.isReady) {
             device.powerTarget = { value: wanted, until: Date.now() + 5_000 };
             await device.adb.setPower(wanted);
+            this.confirmLater(device, 'power', POWER_FEEDBACK_MS);
         } else if (wanted) {
             await this.wakeOnLan(device);
+            this.confirmLater(device, 'power', WAKE_TIMEOUT_MS);
         } else {
             throw new Error('not connected');
+        }
+    }
+
+    /**
+     * Mutes/unmutes the device. There is only the VOLUME_MUTE toggle; the remote protocol reports the result, ADB
+     * does not.
+     *
+     * @param device - Target device
+     * @param wanted - Desired state
+     * @param ack - Acknowledges the command immediately
+     */
+    private async setMuted(device: DeviceRuntime, wanted: boolean, ack: () => void): Promise<void> {
+        // Unknown counts as not muted, otherwise "false" would mute the device
+        if ((device.muteKey.expected(device.muted) ?? false) === wanted) {
+            if (!device.muteKey.pending) {
+                ack();
+            }
+            return;
+        }
+        const before = device.muted;
+        const feedback = !!device.remote?.isReady;
+        if (feedback) {
+            device.muteKey.sent(wanted);
+        }
+        if (!feedback || !device.reportsMute) {
+            // Maybe nothing will tell the result, so remember the target: the next command has to toggle from there
+            device.muted = wanted;
+        }
+        try {
+            await this.sendKey(device, 'VOLUME_MUTE');
+        } catch (e) {
+            device.muteKey.clear();
+            device.muted = before;
+            throw e;
+        }
+        if (feedback) {
+            this.confirmLater(device, 'muted', MUTE_FEEDBACK_MS);
+        } else if (device.muted === wanted) {
+            ack();
         }
     }
 
@@ -1265,7 +1441,7 @@ class Androidtv extends utils.Adapter {
             throw new Error(`Wake-on-LAN could not be sent (${targets.join(', ')})`);
         }
         this.log.info(`${device.label}: not reachable, sent Wake-on-LAN to ${mac}`);
-        device.wakePendingUntil = Date.now() + 90_000;
+        device.wakePendingUntil = Date.now() + WAKE_TIMEOUT_MS;
         device.remote?.reconnectNow();
         device.adb?.reconnectNow();
     }
