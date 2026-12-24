@@ -1,4 +1,8 @@
 # Older changes
+## 0.2.2 (2026-10-31)
+
+- (Schimi) Object names translated into all 11 languages
+
 ## 0.2.1 (2026-10-31)
 
 - (Schimi) Clearer error text for an invalid MAC address, translated into all languages

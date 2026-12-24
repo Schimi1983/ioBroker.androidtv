@@ -157,7 +157,7 @@ Bug reports and ideas in the [issues](https://github.com/Schimi1983/ioBroker.and
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.5.0 (2026-12-24)
 
 - (Schimi1983) The adapter can no longer be installed directly from GitHub, only from the ioBroker repository or npm; updates in the admin work as before
 - (Schimi1983) Commands that could not be carried out (device off, disabled, no reaction) are confirmed: `power` and `muted` then show the real state of the device
@@ -199,10 +199,6 @@ Bug reports and ideas in the [issues](https://github.com/Schimi1983/ioBroker.and
 - (Schimi) README: links to the supported products
 - (Schimi) Pairing and connection status texts in all 11 languages (was English/German only)
 - (Schimi) The object for the internal files is now created from io-package.json
-
-### 0.2.2 (2026-10-31)
-
-- (Schimi) Object names translated into all 11 languages
 
 Older changes: [CHANGELOG_OLD.md](CHANGELOG_OLD.md)
 
