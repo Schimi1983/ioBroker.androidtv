@@ -159,7 +159,7 @@ Bug reports and ideas in the [issues](https://github.com/Schimi1983/ioBroker.and
 -->
 ### **WORK IN PROGRESS**
 
-- (Schimi1983) **BREAKING:** the adapter can no longer be installed directly from GitHub, only from the ioBroker repository or npm; updates in the admin work as before
+- (Schimi1983) The adapter can no longer be installed directly from GitHub, only from the ioBroker repository or npm; updates in the admin work as before
 - (Schimi1983) Commands that could not be carried out (device off, disabled, no reaction) are confirmed: `power` and `muted` then show the real state of the device
 - (Schimi1983) Switching on or muting twice in quick succession no longer switches the device off or unmutes it again; "off" shortly after "on" now works while the TV is still starting
 - (Schimi1983) `muted = false` no longer mutes a device that has not reported its mute state yet
