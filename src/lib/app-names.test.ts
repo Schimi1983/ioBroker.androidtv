@@ -1,21 +1,22 @@
-import { expect } from 'chai';
+import assert from 'node:assert/strict';
 import { appDisplayName } from './app-names';
 
 describe('app names', () => {
     it('uses the name of an app favorite whose link is the package', () => {
-        expect(appDisplayName('org.xbmc.kodi', [{ name: 'Mein Kodi', link: 'org.xbmc.kodi' }], 'de')).to.equal(
+        assert.equal(
+            appDisplayName('org.xbmc.kodi', [{ name: 'Mein Kodi', link: 'org.xbmc.kodi' }], 'de'),
             'Mein Kodi',
         );
     });
 
     it('knows common apps and the home screen', () => {
-        expect(appDisplayName('com.netflix.ninja', [], 'de')).to.equal('Netflix');
-        expect(appDisplayName('com.google.android.tvlauncher', [], 'de')).to.equal('Startbildschirm');
-        expect(appDisplayName('com.amazon.tv.launcher', [], 'en')).to.equal('Home screen');
-        expect(appDisplayName('com.amazon.tv.inputpreference.service', [], 'de')).to.equal('TV-Eingang (HDMI)');
+        assert.equal(appDisplayName('com.netflix.ninja', [], 'de'), 'Netflix');
+        assert.equal(appDisplayName('com.google.android.tvlauncher', [], 'de'), 'Startbildschirm');
+        assert.equal(appDisplayName('com.amazon.tv.launcher', [], 'en'), 'Home screen');
+        assert.equal(appDisplayName('com.amazon.tv.inputpreference.service', [], 'de'), 'TV-Eingang (HDMI)');
     });
 
     it('keeps the package name of unknown apps', () => {
-        expect(appDisplayName('com.example.player', [], 'de')).to.equal('com.example.player');
+        assert.equal(appDisplayName('com.example.player', [], 'de'), 'com.example.player');
     });
 });

@@ -1,4 +1,4 @@
-import { expect } from 'chai';
+import assert from 'node:assert/strict';
 import { createPublicKey, publicDecrypt, constants as cryptoConstants } from 'node:crypto';
 import { once } from 'node:events';
 import * as net from 'node:net';
@@ -145,25 +145,28 @@ describe('adb protocol', () => {
         for (let i = 0; i < all.length; i++) {
             got.push(...dec.push(all.subarray(i, i + 1)));
         }
-        expect(got.map(p => p.command)).to.deep.equal([AdbCommand.WRTE, AdbCommand.CLSE]);
-        expect(got[0].payload.toString()).to.equal('hello');
+        assert.deepEqual(
+            got.map(p => p.command),
+            [AdbCommand.WRTE, AdbCommand.CLSE],
+        );
+        assert.equal(got[0].payload.toString(), 'hello');
     });
 
     it('rejects packets with a wrong magic', () => {
         const bad = encodeAdbPacket({ command: AdbCommand.OKAY, arg0: 0, arg1: 0, payload: Buffer.alloc(0) });
         bad.writeUInt32LE(0, 20);
-        expect(() => new AdbPacketDecoder().push(bad)).to.throw(/magic/);
+        assert.throws(() => new AdbPacketDecoder().push(bad), /magic/);
     });
 
     it('creates a mathematically valid Android public key', () => {
         const k = decodeAndroidKey(adbPublicKeyPayload(key, 'ioBroker@androidtv'));
         const jwk = createPublicKey(key.privateKey).export({ format: 'jwk' });
         const n = BigInt(`0x${Buffer.from(jwk.n!, 'base64url').toString('hex')}`);
-        expect(k.n).to.equal(n);
-        expect(k.e).to.equal(65537);
-        expect(k.name).to.equal('ioBroker@androidtv');
-        expect((BigInt(k.n0inv) * (n % 2n ** 32n)) % 2n ** 32n).to.equal(2n ** 32n - 1n); // n0inv * n0 ≡ -1
-        expect(k.rr).to.equal((1n << 4096n) % n);
+        assert.equal(k.n, n);
+        assert.equal(k.e, 65537);
+        assert.equal(k.name, 'ioBroker@androidtv');
+        assert.equal((BigInt(k.n0inv) * (n % 2n ** 32n)) % 2n ** 32n, 2n ** 32n - 1n); // n0inv * n0 ≡ -1
+        assert.equal(k.rr, (1n << 4096n) % n);
     });
 
     it('signs the token so that it verifies as SHA-1 DigestInfo', () => {
@@ -172,33 +175,35 @@ describe('adb protocol', () => {
             { key: createPublicKey(key.privateKey), padding: cryptoConstants.RSA_PKCS1_PADDING },
             signAdbToken(key, token),
         );
-        expect(plain.toString('hex')).to.equal(`3021300906052b0e03021a05000414${token.toString('hex')}`);
+        assert.equal(plain.toString('hex'), `3021300906052b0e03021a05000414${token.toString('hex')}`);
     });
 
     it('parses the CNXN banner', () => {
-        expect(parseBanner(BANNER)).to.deep.equal({ model: 'SHIELD Android TV', product: 'darcy', device: 'darcy' });
+        assert.deepEqual(parseBanner(BANNER), { model: 'SHIELD Android TV', product: 'darcy', device: 'darcy' });
     });
 });
 
 describe('adb parsers', () => {
     it('parses wakefulness incl. screensaver', () => {
-        expect(parseWakefulness('  mWakefulness=Awake')).to.equal(true);
-        expect(parseWakefulness('  mWakefulness=Dreaming')).to.equal(true);
-        expect(parseWakefulness('  mWakefulness=Asleep')).to.equal(false);
-        expect(parseWakefulness('')).to.equal(undefined);
+        assert.equal(parseWakefulness('  mWakefulness=Awake'), true);
+        assert.equal(parseWakefulness('  mWakefulness=Dreaming'), true);
+        assert.equal(parseWakefulness('  mWakefulness=Asleep'), false);
+        assert.equal(parseWakefulness(''), undefined);
     });
 
     it('parses resumed activity in old and new format', () => {
-        expect(
+        assert.equal(
             parseResumedActivity('  mResumedActivity: ActivityRecord{6d5c u0 com.netflix.ninja/.MainActivity t12}'),
-        ).to.equal('com.netflix.ninja');
-        expect(
+            'com.netflix.ninja',
+        );
+        assert.equal(
             parseResumedActivity('  topResumedActivity=ActivityRecord{1a2b3c u0 org.xbmc.kodi/.Splash t7}'),
-        ).to.equal('org.xbmc.kodi');
+            'org.xbmc.kodi',
+        );
     });
 
     it('prefers the playing session and extracts title, subtitle and position', () => {
-        expect(parseMediaSessions(MEDIA_PLAYING)).to.deep.equal({
+        assert.deepEqual(parseMediaSessions(MEDIA_PLAYING), {
             app: 'com.netflix.ninja',
             state: 'play',
             title: 'Stranger Things',
@@ -206,13 +211,13 @@ describe('adb parsers', () => {
             position: 754,
             activeSessions: 1,
         });
-        expect(parseMediaSessions('')).to.equal(null);
+        assert.equal(parseMediaSessions(''), null);
     });
 
     it('understands the playback state with name of newer Android versions', () => {
         const named = MEDIA_PLAYING.replace('{state=3', '{state=PLAYING(3)').replace('{state=2', '{state=PAUSED(2)');
-        expect(parseMediaSessions(named)).to.deep.equal(parseMediaSessions(MEDIA_PLAYING));
-        expect(parseMediaSessions(named.replace('PLAYING(3)', 'PAUSED(2)'))?.state).to.equal('pause');
+        assert.deepEqual(parseMediaSessions(named), parseMediaSessions(MEDIA_PLAYING));
+        assert.equal(parseMediaSessions(named.replace('PLAYING(3)', 'PAUSED(2)'))?.state, 'pause');
     });
 
     it('parses the combined poll output and skips details while asleep', () => {
@@ -226,10 +231,10 @@ describe('adb parsers', () => {
             MEDIA_PLAYING,
         ].join('\n');
         const r = parsePollOutput(awake);
-        expect(r.awake).to.equal(true);
-        expect(r.currentApp).to.equal('com.netflix.ninja');
-        expect(r.media?.state).to.equal('play');
-        expect(parsePollOutput('  mWakefulness=Asleep\n')).to.deep.equal({ awake: false });
+        assert.equal(r.awake, true);
+        assert.equal(r.currentApp, 'com.netflix.ninja');
+        assert.equal(r.media?.state, 'play');
+        assert.deepEqual(parsePollOutput('  mWakefulness=Asleep\n'), { awake: false });
     });
 
     it('extrapolates the position while playing and keeps commas in titles', () => {
@@ -240,11 +245,11 @@ describe('adb parsers', () => {
             'metadata: size=4, description=Handball, Folge 1 | Doku, ARTS7, null',
         ].join('\n');
         const m = parseMediaSessions(text, 130_500);
-        expect(m?.position).to.equal(41); // 10 s + 30.5 s
-        expect(m?.title).to.equal('Handball, Folge 1 | Doku');
-        expect(m?.subtitle).to.equal('ARTS7');
+        assert.equal(m?.position, 41); // 10 s + 30.5 s
+        assert.equal(m?.title, 'Handball, Folge 1 | Doku');
+        assert.equal(m?.subtitle, 'ARTS7');
         const paused = parseMediaSessions(text.replace('state=3', 'state=2'), 130_500);
-        expect(paused?.position).to.equal(10);
+        assert.equal(paused?.position, 10);
     });
 
     it('prefers the session of the foreground app when several are playing', () => {
@@ -258,15 +263,15 @@ describe('adb parsers', () => {
             'state=PlaybackState {state=3, position=-1, buffered position=0, speed=1.0, updated=0, actions=0}',
             'metadata: size=4, description=New show, null, null',
         ].join('\n');
-        expect(parseMediaSessions(text)?.title).to.equal('Old show');
+        assert.equal(parseMediaSessions(text)?.title, 'Old show');
         const m = parseMediaSessions(text, undefined, 'com.nousguide.android.tvthek.fire');
-        expect(m?.title).to.equal('New show');
-        expect(m?.position).to.equal(undefined);
-        expect(m?.activeSessions).to.equal(2);
+        assert.equal(m?.title, 'New show');
+        assert.equal(m?.position, undefined);
+        assert.equal(m?.activeSessions, 2);
     });
 
     it('quotes shell arguments safely', () => {
-        expect(shellQuote("it's")).to.equal(`'it'\\''s'`);
+        assert.equal(shellQuote("it's"), `'it'\\''s'`);
     });
 });
 
@@ -286,11 +291,11 @@ describe('adb client with a simulated device', () => {
             client.start();
             await pending;
             const [info] = await ready;
-            expect(info.model).to.equal('SHIELD Android TV');
-            expect(adbd.publicKey).to.have.length(1);
-            expect(decodeAndroidKey(adbd.publicKey[0]).name).to.equal('ioBroker@test');
+            assert.equal(info.model, 'SHIELD Android TV');
+            assert.equal(adbd.publicKey.length, 1);
+            assert.equal(decodeAndroidKey(adbd.publicKey[0]).name, 'ioBroker@test');
             const results = await Promise.all([client.shell('echo a'), client.shell('echo b')]);
-            expect(results).to.deep.equal(['out:echo a', 'out:echo b']);
+            assert.deepEqual(results, ['out:echo a', 'out:echo b']);
         } finally {
             client.stop();
             adbd.server.close();
@@ -305,8 +310,8 @@ describe('adb client with a simulated device', () => {
             client.on('authPending', () => (pending = true));
             client.start();
             await once(client, 'ready');
-            expect(pending).to.equal(false);
-            expect(await client.shell('true')).to.equal('ok');
+            assert.equal(pending, false);
+            assert.equal(await client.shell('true'), 'ok');
         } finally {
             client.stop();
             adbd.server.close();
@@ -357,7 +362,7 @@ describe('adb client with a simulated device', () => {
             const poll = once(device, 'poll');
             device.start();
             const [result] = await poll;
-            expect(result.media.title).to.equal('Stranger Things');
+            assert.equal(result.media.title, 'Stranger Things');
             await device.launch('org.xbmc.kodi');
             await device.launch('https://www.netflix.com/title/80057281');
             await device.setPower(false);
@@ -365,18 +370,20 @@ describe('adb client with a simulated device', () => {
             await device.sendText('hello world');
             await device.sendKey('MEDIA_PLAY_PAUSE');
             await device.launch('com.example.legacy'); // not resolvable → monkey fallback
-            expect(adbd.received).to.include.members([
-                'am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n org.xbmc.kodi/.Splash',
-                "am start -a android.intent.action.VIEW -d 'https://www.netflix.com/title/80057281'",
-                'input keyevent 223',
-                'input keyevent 3',
-                "input text 'hello%sworld'",
-                'input keyevent 85',
-                'monkey -p com.example.legacy -c android.intent.category.LEANBACK_LAUNCHER 1',
-            ]);
+            assert.ok(
+                [
+                    'am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n org.xbmc.kodi/.Splash',
+                    "am start -a android.intent.action.VIEW -d 'https://www.netflix.com/title/80057281'",
+                    'input keyevent 223',
+                    'input keyevent 3',
+                    "input text 'hello%sworld'",
+                    'input keyevent 85',
+                    'monkey -p com.example.legacy -c android.intent.category.LEANBACK_LAUNCHER 1',
+                ].every(member => adbd.received.includes(member)),
+            );
             await device.launch('evil; rm -rf /').then(
-                () => expect.fail('injection accepted'),
-                (e: Error) => expect(e.message).to.match(/Invalid package/),
+                () => assert.fail('injection accepted'),
+                (e: Error) => assert.match(e.message, /Invalid package/),
             );
         } finally {
             device.stop();
@@ -412,16 +419,21 @@ describe('adb link launch', () => {
             device.start();
             await once(device, 'ready');
             await device.launch('https://www.youtube.com/watch?v=aqz-KE-bpKQ');
-            expect(adbd.received).to.include(
-                "am start -a android.intent.action.VIEW -d 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' -n com.amazon.firetv.youtube/com.google.android.apps.youtube.tv.activity.ShellActivity",
+            assert.ok(
+                adbd.received.includes(
+                    "am start -a android.intent.action.VIEW -d 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' -n com.amazon.firetv.youtube/com.google.android.apps.youtube.tv.activity.ShellActivity",
+                ),
             );
             // a link that only a browser opens is not started (would open the browser on the TV)
             adbd.received.length = 0;
             await device.launch('https://example.com/').then(
-                () => expect.fail('browser-only link started'),
-                (e: Error) => expect(e.message).to.match(/only a web browser/),
+                () => assert.fail('browser-only link started'),
+                (e: Error) => assert.match(e.message, /only a web browser/),
             );
-            expect(adbd.received.some(c => c.startsWith('am start'))).to.equal(false);
+            assert.equal(
+                adbd.received.some(c => c.startsWith('am start')),
+                false,
+            );
         } finally {
             device.stop();
             adbd.server.close();
@@ -450,7 +462,7 @@ describe('adb power check while the remote reports off', () => {
             device.start();
             await awake;
             // no full poll (media, activities) while the remote reports off – only the short power check
-            expect(adbd.received).to.deep.equal(['dumpsys power | grep -m1 -E "mWakefulness="']);
+            assert.deepEqual(adbd.received, ['dumpsys power | grep -m1 -E "mWakefulness="']);
             // nothing is reported once the remote agrees again
             remoteOn = true;
             adbd.received.length = 0;
@@ -458,7 +470,7 @@ describe('adb power check while the remote reports off', () => {
             device.on('awakeWhileOff', () => (reported = true));
             device.checkPowerSoon(0);
             await new Promise(resolve => setTimeout(resolve, 300));
-            expect(reported).to.equal(false);
+            assert.equal(reported, false);
         } finally {
             device.stop();
             adbd.server.close();
@@ -493,8 +505,11 @@ describe('adb client: outages', () => {
             const ready = once(client, 'ready');
             devB = await startAdbd({ authorized: true, shell: () => 'back', port: devA.port });
             await ready;
-            expect(await client.shell('true')).to.equal('back');
-            expect(logs.filter(l => !l.startsWith('debug:'))).to.deep.equal([]);
+            assert.equal(await client.shell('true'), 'back');
+            assert.deepEqual(
+                logs.filter(l => !l.startsWith('debug:')),
+                [],
+            );
         } finally {
             client.stop();
             devB?.server.close();
@@ -534,7 +549,7 @@ describe('adb client: outages', () => {
  */
 async function expectReject(p: Promise<unknown>, pattern: RegExp): Promise<void> {
     await p.then(
-        () => expect.fail('expected rejection'),
-        (e: Error) => expect(e.message).to.match(pattern),
+        () => assert.fail('expected rejection'),
+        (e: Error) => assert.match(e.message, pattern),
     );
 }

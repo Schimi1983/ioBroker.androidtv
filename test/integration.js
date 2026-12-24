@@ -146,6 +146,23 @@ tests.integration(path.join(__dirname, '..'), {
                 if (oldPower?.val !== false) {
                     throw new Error(`disabled device still reported as on: ${JSON.stringify(oldPower)}`);
                 }
+                const unknown = await send('noSuchCommand', {});
+                if (unknown?.error !== 'unknown command') {
+                    throw new Error(`unknown command not answered: ${JSON.stringify(unknown)}`);
+                }
+                // Commands that cannot be carried out are confirmed: disabled device and unreachable TV
+                for (const [id, val, expected] of [
+                    ['Old_TV.power', true, false],
+                    ['Test_TV.launchApp', 'https://www.netflix.com/title', 'https://www.netflix.com/title'],
+                    ['Test_TV.muted', true, false],
+                ]) {
+                    await harness.states.setStateAsync(`androidtv.0.${id}`, { val, ack: false });
+                    await new Promise(resolve => setTimeout(resolve, 1_000));
+                    const state = await harness.states.getStateAsync(`androidtv.0.${id}`);
+                    if (state?.val !== expected || state.ack !== true) {
+                        throw new Error(`rejected command ${id} not confirmed: ${JSON.stringify(state)}`);
+                    }
+                }
                 const controlState = await send('dm:deviceControlState', { deviceId: 'Test_TV', controlId: 'power' });
                 if (!controlState || controlState.result?.error || controlState.error) {
                     throw new Error(`control state not readable: ${JSON.stringify(controlState)}`);

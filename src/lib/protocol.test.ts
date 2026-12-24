@@ -1,4 +1,4 @@
-import { expect } from 'chai';
+import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import * as tls from 'node:tls';
@@ -69,15 +69,15 @@ const outer = (): MessageWriter => new MessageWriter().uint(1, 2).uint(2, 200);
 describe('protobuf', () => {
     it('round-trips varints incl. multi-byte values', () => {
         for (const v of [0, 1, 127, 128, 300, 16384, 2 ** 31, 2 ** 40]) {
-            expect(decodeVarint(encodeVarint(v), 0)?.value).to.equal(v);
+            assert.equal(decodeVarint(encodeVarint(v), 0)?.value, v);
         }
     });
 
     it('decodes nested messages', () => {
         const buf = new MessageWriter().uint(1, 5).message(2, new MessageWriter().string(1, 'abc')).finish();
         const msg = decodeMessage(buf);
-        expect(getNumber(msg, 1)).to.equal(5);
-        expect(getBytes(getMessage(msg, 2)!, 1)?.toString()).to.equal('abc');
+        assert.equal(getNumber(msg, 1), 5);
+        assert.equal(getBytes(getMessage(msg, 2)!, 1)?.toString(), 'abc');
     });
 
     it('reassembles frames split at arbitrary positions', () => {
@@ -89,14 +89,17 @@ describe('protobuf', () => {
         for (let i = 0; i < all.length; i++) {
             got.push(...dec.push(all.subarray(i, i + 1)));
         }
-        expect(got.map(f => f.length)).to.deep.equal([200, 3]);
+        assert.deepEqual(
+            got.map(f => f.length),
+            [200, 3],
+        );
     });
 });
 
 describe('certificate', () => {
     it('creates a usable RSA-2048 certificate', () => {
-        expect(rsaPartsFromPem(client.cert).modulus).to.have.length(512);
-        expect(rsaPartsFromPem(client.cert).exponent).to.equal('010001');
+        assert.equal(rsaPartsFromPem(client.cert).modulus.length, 512);
+        assert.equal(rsaPartsFromPem(client.cert).exponent, '010001');
     });
 
     it('accepts only a PIN whose check byte matches', () => {
@@ -105,20 +108,20 @@ describe('certificate', () => {
         const valid = [...Array(256).keys()]
             .map(b => `${b.toString(16).padStart(2, '0')}ABCD`)
             .filter(p => computePairingSecret(c, s, p));
-        expect(valid).to.have.length(1);
-        expect(() => computePairingSecret(c, s, '12345')).to.throw();
+        assert.equal(valid.length, 1);
+        assert.throws(() => computePairingSecret(c, s, '12345'));
     });
 
     it('parses name and MAC of a SHIELD certificate', () => {
         const der = Buffer.from(tv.cert.replace(/-----[^-]+-----|\s/g, ''), 'base64');
-        expect(parseTvIdentity(der)).to.deep.equal({ name: 'SHIELD Android TV', mac: 'AA:BB:CC:DD:EE:FF' });
+        assert.deepEqual(parseTvIdentity(der), { name: 'SHIELD Android TV', mac: 'AA:BB:CC:DD:EE:FF' });
     });
 
     it('resolves key names', () => {
-        expect(resolveKeyCode('home')).to.equal(3);
-        expect(resolveKeyCode('KEYCODE_DPAD_UP')).to.equal(19);
-        expect(resolveKeyCode('26')).to.equal(26);
-        expect(resolveKeyCode('nope')).to.equal(undefined);
+        assert.equal(resolveKeyCode('home'), 3);
+        assert.equal(resolveKeyCode('KEYCODE_DPAD_UP'), 19);
+        assert.equal(resolveKeyCode('26'), 26);
+        assert.equal(resolveKeyCode('nope'), undefined);
     });
 });
 
@@ -160,12 +163,12 @@ describe('pairing with a simulated TV', () => {
             await session.start();
             const wrong = pin.slice(0, 2) === '00' ? `01${pin.slice(2)}` : `00${pin.slice(2)}`;
             await session.finish(wrong).then(
-                () => expect.fail('wrong PIN accepted'),
-                (e: PairingError) => expect(e.code).to.equal('wrongPin'),
+                () => assert.fail('wrong PIN accepted'),
+                (e: PairingError) => assert.equal(e.code, 'wrongPin'),
             );
             await session.finish(pin);
             const expected = computePairingSecret(rsaPartsFromPem(client.cert), rsaPartsFromPem(tv.cert), pin);
-            expect(receivedSecret?.equals(expected!)).to.equal(true);
+            assert.equal(receivedSecret?.equals(expected!), true);
         } finally {
             session?.close();
             server.close();
@@ -175,8 +178,8 @@ describe('pairing with a simulated TV', () => {
     it('reports a connection error for a closed port', async () => {
         const session = new PairingSession({ host: '127.0.0.1', port: 1, clientName: 'x', certificate: client });
         await session.start().then(
-            () => expect.fail('should fail'),
-            (e: PairingError) => expect(e.code).to.equal('connect'),
+            () => assert.fail('should fail'),
+            (e: PairingError) => assert.equal(e.code, 'connect'),
         );
     });
 });
@@ -230,21 +233,21 @@ describe('remote connection with a simulated TV', () => {
             const volume = once(conn, 'volume');
             conn.start();
             const [info, peer] = await ready;
-            expect(info).to.deep.include({ model: 'SHIELD Android TV', vendor: 'NVIDIA', appVersion: '5.2' });
-            expect(parseTvIdentity(peer).mac).to.equal('AA:BB:CC:DD:EE:FF');
-            expect((await app)[0]).to.equal('com.netflix.ninja');
-            expect((await volume)[0]).to.deep.equal({ level: 25, max: 100, muted: false });
-            expect(conn.isOn).to.equal(true);
+            assert.partialDeepStrictEqual(info, { model: 'SHIELD Android TV', vendor: 'NVIDIA', appVersion: '5.2' });
+            assert.equal(parseTvIdentity(peer).mac, 'AA:BB:CC:DD:EE:FF');
+            assert.equal((await app)[0], 'com.netflix.ninja');
+            assert.deepEqual((await volume)[0], { level: 25, max: 100, muted: false });
+            assert.equal(conn.isOn, true);
 
             conn.sendKey('HOME');
             conn.launchApp('org.xbmc.kodi');
             await new Promise(r => setTimeout(r, 200));
             const key = received.find(m => m.has(10));
-            expect(getNumber(getMessage(key!, 10)!, 1)).to.equal(3);
+            assert.equal(getNumber(getMessage(key!, 10)!, 1), 3);
             const link = received.find(m => m.has(90));
-            expect(getBytes(getMessage(link!, 90)!, 1)?.toString()).to.equal('market://launch?id=org.xbmc.kodi');
+            assert.equal(getBytes(getMessage(link!, 90)!, 1)?.toString(), 'market://launch?id=org.xbmc.kodi');
             const cfg = received.find(m => m.has(1));
-            expect(getNumber(getMessage(cfg!, 1)!, 1)).to.equal(0x267 & (1 | 2 | 4 | 32 | 64 | 512));
+            assert.equal(getNumber(getMessage(cfg!, 1)!, 1), 0x267 & (1 | 2 | 4 | 32 | 64 | 512));
         } finally {
             conn.stop();
             server.close();
@@ -323,12 +326,44 @@ describe('remote connection: outages', () => {
             const ready = once(conn, 'ready');
             tvB = await startTv(pairedTv, {}, tvA.port);
             await ready;
-            expect(unpaired).to.equal(false);
-            expect(logs.filter(l => !l.startsWith('debug:'))).to.deep.equal([]);
-            expect(logs.filter(l => l.includes('ECONNREFUSED')).length).to.be.greaterThan(1);
+            assert.equal(unpaired, false);
+            assert.deepEqual(
+                logs.filter(l => !l.startsWith('debug:')),
+                [],
+            );
+            assert.ok(logs.filter(l => l.includes('ECONNREFUSED')).length > 1);
         } finally {
             conn.stop();
             tvB?.server.close();
+        }
+    });
+
+    it('reports the lost connection on restart() even if the new one fails', async function () {
+        this.timeout(10_000);
+        const tvA = await startTv(pairedTv);
+        const conn = new RemoteConnection({
+            host: '127.0.0.1',
+            port: tvA.port,
+            certificate: client,
+            enableIme: true,
+            reconnectMaxMs: 400,
+            reconnectMinMs: 50,
+        });
+        const reasons: string[] = [];
+        conn.on('disconnected', reason => reasons.push(reason));
+        try {
+            conn.start();
+            await once(conn, 'ready');
+            tvA.server.close(); // no new connections, the existing one stays open
+            conn.restart();
+            assert.deepEqual(reasons, ['restart']);
+            assert.equal(conn.isReady, false);
+            conn.restart(); // not connected: nothing new to report
+            await new Promise(r => setTimeout(r, 300));
+            assert.deepEqual(reasons, ['restart']);
+        } finally {
+            conn.stop();
+            tvA.sockets.forEach(sock => sock.destroy());
         }
     });
 
@@ -357,7 +392,7 @@ describe('remote connection: outages', () => {
             await once(conn, 'ready');
             await once(conn, 'disconnected'); // idle timeout fires – mock never pings
             await once(conn, 'ready');
-            expect(connections).to.be.greaterThan(1);
+            assert.ok(connections > 1);
         } finally {
             conn.stop();
             tvA.server.close();
@@ -383,7 +418,7 @@ describe('remote connection: outages', () => {
         try {
             conn.start();
             await once(conn, 'unpaired');
-            expect(attempts).to.equal(5);
+            assert.equal(attempts, 5);
         } finally {
             conn.stop();
             tvA.server.close();

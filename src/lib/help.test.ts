@@ -1,4 +1,4 @@
-import { expect } from 'chai';
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { COMMANDS, HELP } from './help';
@@ -15,17 +15,15 @@ function answeredCommands(): string[] {
 describe('help', () => {
     it('lists every command the instance answers, each once', () => {
         const names = COMMANDS.map(c => c.command);
-        expect(new Set(names).size).to.equal(names.length);
-        expect([...names].sort()).to.deep.equal(answeredCommands().sort());
+        assert.equal(new Set(names).size, names.length);
+        assert.deepEqual([...names].sort(), answeredCommands().sort());
     });
 
     it('marks the commands that change something as writing', () => {
-        expect(COMMANDS.filter(c => c.write).map(c => c.command)).to.deep.equal([
-            'dm:instanceAction',
-            'dm:deviceAction',
-            'dm:deviceControl',
-            'dm:actionProgress',
-        ]);
+        assert.deepEqual(
+            COMMANDS.filter(c => c.write).map(c => c.command),
+            ['dm:instanceAction', 'dm:deviceAction', 'dm:deviceControl', 'dm:actionProgress'],
+        );
     });
 
     it('names every command and the states an agent needs', () => {
@@ -42,13 +40,13 @@ describe('help', () => {
             'How to talk to the user:',
             'ask which one',
         ]) {
-            expect(HELP, word).to.include(word);
+            assert.ok(HELP.includes(word), word);
         }
     });
 
     it('keeps the lines short', () => {
         for (const line of HELP.split('\n')) {
-            expect(line.length, line).to.be.at.most(120);
+            assert.ok(line.length <= 120, line);
         }
     });
 });

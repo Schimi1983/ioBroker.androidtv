@@ -54,7 +54,7 @@ Jedes Gerät erscheint als `androidtv.0.<Name>`:
 | Was läuft gerade? | `media.title`, `media.state`, `media.position` (nicht bei *Standard*) |
 | Verbunden? | `info.connected`, lesbarer Status in `info.status` |
 
-Diese Datenpunkte nutzt du in Skripten, Blockly, Szenen oder Visualisierungen wie jeden anderen.
+Diese Datenpunkte nutzt du in Skripten, Blockly, Szenen oder Visualisierungen wie jeden anderen. Der Adapter bestätigt deine Befehle: `power` und `muted` zeigen danach den tatsächlichen Zustand des Geräts und springen zurück, wenn es nicht reagiert hat. Warum ein Befehl fehlgeschlagen ist, steht im Log.
 
 ### Reiter Geräte
 
