@@ -532,6 +532,8 @@ class Androidtv extends utils.Adapter {
             if (entry.mode !== 'remote') {
                 initial['info.adbConnected'] = false;
                 initial['info.adbAuthorizationPending'] = false;
+            } else if (config.enableIme === false) {
+                initial.currentApp = ''; // nothing reports the app any more, do not keep the last one forever
             }
             await this.setDeviceStates(id, initial);
             if (config.enabled === false) {

@@ -162,6 +162,9 @@ Bug reports and ideas in the [issues](https://github.com/Schimi1983/ioBroker.and
 
 - (Schimi1983) `sendText`: the text is now addressed to the focused input field; some devices, e.g. the NVIDIA SHIELD, dropped it without an error
 - (Schimi1983) `currentApp` no longer shows the remote service (`com.google.android.tv.remote.service`) instead of the running app; it stays empty if the device does not tell the app
+- (Schimi1983) Device type "with title and play/pause (ADB required)": a changed app is shown right away again, and the title and `play` no longer come back after switching off
+- (Schimi1983) If "Current app & text input" is switched off, `currentApp` no longer keeps the last app
+- (Schimi1983) Keys, app links or text input that the TV did not offer once work again after reconnecting, without restarting the instance
 
 ### 0.5.0 (2026-12-24)
 

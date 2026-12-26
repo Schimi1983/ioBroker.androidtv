@@ -349,7 +349,7 @@ describe('remote connection: focused text field and running app', () => {
     it('follows the field for which the keyboard is shown', async () => {
         const show = new MessageWriter().message(
             22,
-            new MessageWriter().message(1, new MessageWriter().uint(1, 86).string(2, 'x')),
+            new MessageWriter().message(2, new MessageWriter().uint(1, 86).string(2, 'x')),
         );
         const { edit } = await typeText([keyInject('org.jellyfin.androidtv', 5, 85), show, batchEdit(1, 1)]);
         assert.deepEqual(edit, [5, 86]);
@@ -387,6 +387,40 @@ function pairedTv(socket: tls.TLSSocket, onMsg: (cb: (m: Map<number, (number | B
 }
 
 describe('remote connection: outages', () => {
+    it('uses a feature again that the TV did not offer with an earlier connection', async () => {
+        const offered = [0x263, 0x267]; // without and with text input (4)
+        const answered: number[] = [];
+        const { server, port } = await startTv((socket, onMsg) => {
+            send(socket, new MessageWriter().message(1, new MessageWriter().uint(1, offered[answered.length])));
+            onMsg(msg => {
+                const configure = getMessage(msg, 1);
+                if (configure) {
+                    answered.push(getNumber(configure, 1) ?? 0);
+                    send(socket, new MessageWriter().message(40, new MessageWriter().bool(1, true)));
+                }
+            });
+        });
+        const conn = new RemoteConnection({
+            host: '127.0.0.1',
+            port,
+            certificate: client,
+            enableIme: true,
+            reconnectMaxMs: 5000,
+        });
+        try {
+            let ready = once(conn, 'ready');
+            conn.start();
+            await ready;
+            ready = once(conn, 'ready');
+            conn.restart();
+            await ready;
+            assert.deepEqual(answered, offered);
+        } finally {
+            conn.stop();
+            server.close();
+        }
+    });
+
     it('reconnects after a power loss without warnings or a false "unpaired"', async function () {
         this.timeout(10_000);
         const tvA = await startTv(pairedTv);

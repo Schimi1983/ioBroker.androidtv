@@ -227,7 +227,7 @@ export function decodeRemoteMessage(raw: Buffer): RemoteInbound {
     }
     const show = getMessage(msg, Remote.imeShowRequest);
     if (show) {
-        const field = getMessage(show, 1);
+        const field = getMessage(show, 2);
         return { type: 'imeShowRequest', fieldCounter: field ? (getNumber(field, 1) ?? 0) : undefined };
     }
     const start = getMessage(msg, Remote.start);

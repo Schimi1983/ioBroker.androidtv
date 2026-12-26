@@ -84,6 +84,9 @@ export class RemoteConnection extends EventEmitter<RemoteEvents> {
     private reconnectDelay: number;
     private readonly minDelay: number;
     private running = false;
+    /** Features the adapter wants to use */
+    private readonly features: number;
+    /** Those of them the TV offers, negotiated again with every connection */
     private activeFeatures: number;
     private imeCounter = 0;
     private fieldCounter = 0;
@@ -105,13 +108,14 @@ export class RemoteConnection extends EventEmitter<RemoteEvents> {
         super();
         this.minDelay = options.reconnectMinMs ?? RECONNECT_MIN_MS;
         this.reconnectDelay = this.minDelay;
-        this.activeFeatures =
+        this.features =
             Feature.PING |
             Feature.KEY |
             Feature.POWER |
             Feature.VOLUME |
             Feature.APP_LINK |
             (options.enableIme ? Feature.IME : 0);
+        this.activeFeatures = this.features;
     }
 
     /** Whether commands can be sent. */
@@ -359,7 +363,7 @@ export class RemoteConnection extends EventEmitter<RemoteEvents> {
         const msg = decodeRemoteMessage(raw);
         switch (msg.type) {
             case 'configure':
-                this.activeFeatures &= msg.features;
+                this.activeFeatures = this.features & msg.features;
                 if (!(msg.features & Feature.KEY) || !(msg.features & Feature.APP_LINK)) {
                     this.emit(
                         'log',

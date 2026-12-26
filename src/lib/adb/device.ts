@@ -58,6 +58,8 @@ const LAUNCHER_CATEGORIES = ['android.intent.category.LEANBACK_LAUNCHER', 'andro
 const KEYCODE_SLEEP = 223;
 const POWER_CHECK_COMMAND = 'dumpsys power | grep -m1 -E "mWakefulness="';
 const DEFAULT_OFF_CHECK_MS = 60_000;
+/** Delay of the poll after a command or an event */
+const POLL_SOON_MS = 1_000;
 
 /**
  * ADB based device access: periodic status polling and commands via shell.
@@ -67,6 +69,8 @@ export class AdbDevice extends EventEmitter<AdbDeviceEvents> {
     private readonly client: AdbClient;
     private pollTimer: TimerHandle | undefined;
     private polling = false;
+    /** pollSoon() was called during a running poll, whose result may already be outdated */
+    private pollRequested = false;
     private stopped = true;
     /** Time of the next short power check while the other source reports "off" */
     private nextOffCheckAt = 0;
@@ -135,7 +139,16 @@ export class AdbDevice extends EventEmitter<AdbDeviceEvents> {
 
     /** Triggers a poll soon, e.g. after a command or when the screen was switched on. */
     public pollSoon(): void {
-        this.schedulePoll(1_000);
+        if (this.polling) {
+            this.pollRequested = true; // the running poll schedules the next one when it is finished
+            return;
+        }
+        this.schedulePoll(POLL_SOON_MS);
+    }
+
+    private scheduleNextPoll(): void {
+        this.schedulePoll(this.pollRequested ? POLL_SOON_MS : this.options.pollIntervalMs);
+        this.pollRequested = false;
     }
 
     private schedulePoll(delay: number): void {
@@ -160,18 +173,21 @@ export class AdbDevice extends EventEmitter<AdbDeviceEvents> {
                 this.nextOffCheckAt = Date.now() + (this.options.offCheckIntervalMs ?? DEFAULT_OFF_CHECK_MS);
                 await this.checkPower();
             }
-            this.schedulePoll(this.options.pollIntervalMs);
+            this.scheduleNextPoll();
             return;
         }
         this.polling = true;
         try {
             const output = await this.client.shell(POLL_COMMAND);
-            this.emit('poll', parsePollOutput(output));
+            // Switched off in the meantime: the result is outdated and would bring back the title and "play"
+            if (this.options.externalPower() !== false) {
+                this.emit('poll', parsePollOutput(output));
+            }
         } catch (e) {
             this.emit('log', 'debug', `${this.options.host}: ADB poll failed: ${(e as Error).message}`);
         } finally {
             this.polling = false;
-            this.schedulePoll(this.options.pollIntervalMs);
+            this.scheduleNextPoll();
         }
     }
 
