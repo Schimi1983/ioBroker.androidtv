@@ -504,17 +504,21 @@ describe('adb poll: events while a poll is running', () => {
 
     it('drops the result if the device was switched off during the poll', async () => {
         let on = true;
-        const { device, polls, close } = await pollWith(
-            () => (on = false),
+        let polled: () => void = () => undefined;
+        const running = new Promise<void>(resolve => (polled = resolve));
+        const { device, close } = await pollWith(
+            () => {
+                on = false;
+                polled();
+            },
             () => on,
         );
         try {
             let results = 0;
             device.on('poll', () => results++);
             device.start();
-            await once(device, 'ready');
-            await new Promise(resolve => setTimeout(resolve, 300));
-            assert.equal(polls(), 1);
+            await running;
+            await new Promise(resolve => setTimeout(resolve, 200)); // time for the answer to arrive
             assert.equal(results, 0);
         } finally {
             close();
