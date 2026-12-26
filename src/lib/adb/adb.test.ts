@@ -441,6 +441,91 @@ describe('adb link launch', () => {
     });
 });
 
+describe('adb poll: events while a poll is running', () => {
+    /**
+     * Creates a device whose shell calls `during` while the first full poll is running.
+     *
+     * @param during - Called during the first poll
+     * @param externalPower - Screen state reported by the remote protocol
+     */
+    async function pollWith(
+        during: () => void,
+        externalPower: () => boolean | undefined,
+    ): Promise<{ device: AdbDevice; polls: () => number; close: () => void }> {
+        let polls = 0;
+        const adbd = await startAdbd({
+            authorized: true,
+            shell: cmd => {
+                if (!cmd.startsWith('w=$(dumpsys power')) {
+                    return '';
+                }
+                if (++polls === 1) {
+                    during();
+                }
+                return 'mWakefulness=Awake';
+            },
+        });
+        const device = new AdbDevice({
+            host: '127.0.0.1',
+            port: adbd.port,
+            key,
+            keyName: 'x',
+            pollIntervalMs: 60_000,
+            reconnectMaxMs: 5000,
+            externalPower,
+        });
+        return {
+            device,
+            polls: () => polls,
+            close: () => {
+                device.stop();
+                adbd.server.close();
+            },
+        };
+    }
+
+    it('polls again soon if the app changed during the poll', async function () {
+        this.timeout(5_000);
+        let command: () => void = () => undefined;
+        const { device, polls, close } = await pollWith(
+            () => command(),
+            () => true,
+        );
+        command = () => device.pollSoon();
+        try {
+            device.start();
+            await once(device, 'poll');
+            await once(device, 'poll'); // after 1 s instead of the interval of 60 s
+            assert.equal(polls(), 2);
+        } finally {
+            close();
+        }
+    });
+
+    it('drops the result if the device was switched off during the poll', async () => {
+        let on = true;
+        let polled: () => void = () => undefined;
+        const running = new Promise<void>(resolve => (polled = resolve));
+        const { device, close } = await pollWith(
+            () => {
+                on = false;
+                polled();
+            },
+            () => on,
+        );
+        try {
+            let results = 0;
+            device.on('poll', () => results++);
+            device.start();
+            await running;
+            await new Promise(resolve => setTimeout(resolve, 200)); // time for the answer to arrive
+            assert.equal(results, 0);
+        } finally {
+            close();
+        }
+    });
+});
+
 describe('adb power check while the remote reports off', () => {
     it('only checks the screen state and reports a device woken via HDMI-CEC', async () => {
         const adbd = await startAdbd({

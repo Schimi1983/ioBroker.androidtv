@@ -142,6 +142,7 @@ const Remote = {
     keyInject: 10,
     imeKeyInject: 20,
     imeBatchEdit: 21,
+    imeShowRequest: 22,
     start: 40,
     setVolumeLevel: 50,
     appLinkLaunchRequest: 90,
@@ -172,8 +173,9 @@ export type RemoteInbound =
     | { type: 'configure'; features: number; deviceInfo: RemoteDeviceInfo }
     | { type: 'setActive' }
     | { type: 'pingRequest'; val1: number }
-    | { type: 'imeKeyInject'; appPackage: string | undefined }
+    | { type: 'imeKeyInject'; appPackage: string | undefined; imeCounter: number; fieldCounter: number }
     | { type: 'imeBatchEdit'; imeCounter: number; fieldCounter: number }
+    | { type: 'imeShowRequest'; fieldCounter: number | undefined }
     | { type: 'start'; started: boolean }
     | { type: 'volume'; volume: VolumeInfo }
     | { type: 'error' }
@@ -207,7 +209,13 @@ export function decodeRemoteMessage(raw: Buffer): RemoteInbound {
     const ime = getMessage(msg, Remote.imeKeyInject);
     if (ime) {
         const appInfo = getMessage(ime, 1);
-        return { type: 'imeKeyInject', appPackage: appInfo ? getString(appInfo, 12) : undefined };
+        const field = getMessage(ime, 2);
+        return {
+            type: 'imeKeyInject',
+            appPackage: appInfo ? getString(appInfo, 12) : undefined,
+            imeCounter: (appInfo && getNumber(appInfo, 1)) ?? 0,
+            fieldCounter: (field && getNumber(field, 1)) ?? 0,
+        };
     }
     const batch = getMessage(msg, Remote.imeBatchEdit);
     if (batch) {
@@ -216,6 +224,11 @@ export function decodeRemoteMessage(raw: Buffer): RemoteInbound {
             imeCounter: getNumber(batch, 1) ?? 0,
             fieldCounter: getNumber(batch, 2) ?? 0,
         };
+    }
+    const show = getMessage(msg, Remote.imeShowRequest);
+    if (show) {
+        const field = getMessage(show, 2);
+        return { type: 'imeShowRequest', fieldCounter: field ? (getNumber(field, 1) ?? 0) : undefined };
     }
     const start = getMessage(msg, Remote.start);
     if (start) {
@@ -290,15 +303,14 @@ export function encodeAppLink(appLink: string): Buffer {
 }
 
 /**
- * RemoteImeBatchEdit to insert text into the focused text field.
+ * RemoteImeBatchEdit to insert text into the focused text field. The cursor is placed behind the text.
  *
  * @param text - Text to send (non-empty)
- * @param imeCounter - Counter from the last imeBatchEdit received
- * @param fieldCounter - Field counter from the last imeBatchEdit received
+ * @param imeCounter - Input counter reported by the TV
+ * @param fieldCounter - Counter of the focused text field reported by the TV
  */
 export function encodeImeText(text: string, imeCounter: number, fieldCounter: number): Buffer {
-    const pos = Math.max(0, text.length - 1);
-    const imeObject = new MessageWriter().uint(1, pos).uint(2, pos).string(3, text);
+    const imeObject = new MessageWriter().uint(1, text.length).uint(2, text.length).string(3, text);
     const editInfo = new MessageWriter().uint(1, 1).message(2, imeObject);
     return new MessageWriter()
         .message(

@@ -81,6 +81,7 @@ App-Kennungen funktionieren beim Fire TV und mit dem Gerätetyp *mit Titel und P
 - **„Ausschalten“ im Menü des Geräts** fährt es ganz herunter – dann schaltet es nur noch die eigene Fernbedienung ein.
 - **Die SHIELD schaltet sich nach dem Ausschalten wieder ein**: Der Fernseher weckt sie per HDMI-CEC, solange er ihren Eingang zeigt. Vorher auf einen anderen Eingang umschalten oder den Fernseher ausschalten. Mit ADB erkennt der Adapter das und zeigt `power` richtig an.
 - **Der Fernseher zeigt ständig „Tastatur auf Mobilgerät verwenden“**: in den Geräte-Einstellungen (Zahnrad auf der Karte) *Aktuelle App & Texteingabe* abwählen.
+- **`currentApp` ist leer, obwohl eine App läuft**: Seit Version 7.1 meldet Googles System-App *Android TV Remote Service* bei vielen Geräten die laufende App nicht mehr. Den Gerätetyp *mit Titel und Play/Pause (ADB nötig)* wählen – dann liest der Adapter die App über ADB.
 - **Lautstärke zeigt nichts an**: Die Lautstärke regelt der Fernseher / AV-Receiver (HDMI-CEC); die Lautstärke-Tasten funktionieren trotzdem.
 - **Kein Titel bei Netflix oder Prime Video** (Prime Video zeigt nur „PrimeVideo“): Diese Apps geben den Titel nicht an Android weiter; Play/Pause und Position funktionieren. YouTube zeigt Titel und Kanal.
 - **Eine Taste tut nichts** (z. B. Farbtasten, HDMI-Eingänge): Nicht jedes Gerät kennt jede Taste – das hängt vom Hersteller ab.
