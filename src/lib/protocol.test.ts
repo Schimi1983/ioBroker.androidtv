@@ -279,6 +279,96 @@ describe('remote connection with a simulated TV', () => {
     });
 });
 
+describe('remote connection: focused text field and running app', () => {
+    /**
+     * Connects to a TV that sends the given messages, types "abc" and returns what the TV received.
+     *
+     * @param messages - Messages of the TV after the start
+     */
+    async function typeText(messages: MessageWriter[]): Promise<{ edit: number[]; cursor: number[]; apps: string[] }> {
+        let edit: Map<number, (number | Buffer)[]> | undefined;
+        let gotEdit: () => void = () => undefined;
+        const typed = new Promise<void>(resolve => (gotEdit = resolve));
+        const { server, port } = await startTv((socket, onMsg) => {
+            pairedTv(socket, onMsg);
+            onMsg(msg => {
+                if (msg.has(2)) {
+                    messages.forEach(m => send(socket, m));
+                    // the volume tells the test that everything before it was handled
+                    send(socket, new MessageWriter().message(50, new MessageWriter().uint(6, 100).uint(7, 1)));
+                } else if (msg.has(21)) {
+                    edit = getMessage(msg, 21);
+                    gotEdit();
+                }
+            });
+        });
+        const conn = new RemoteConnection({
+            host: '127.0.0.1',
+            port,
+            certificate: client,
+            enableIme: true,
+            reconnectMaxMs: 5000,
+        });
+        const apps: string[] = [];
+        conn.on('currentApp', app => apps.push(app));
+        try {
+            const handled = once(conn, 'volume');
+            conn.start();
+            await handled;
+            conn.sendText('abc');
+            await typed;
+            const object = getMessage(getMessage(edit!, 3)!, 2)!;
+            assert.equal(getBytes(object, 3)?.toString(), 'abc');
+            return {
+                edit: [getNumber(edit!, 1) ?? 0, getNumber(edit!, 2) ?? 0],
+                cursor: [getNumber(object, 1) ?? 0, getNumber(object, 2) ?? 0],
+                apps,
+            };
+        } finally {
+            conn.stop();
+            server.close();
+        }
+    }
+
+    const keyInject = (app: string, imeCounter?: number, fieldCounter?: number): MessageWriter => {
+        const inject = new MessageWriter().message(1, new MessageWriter().uint(1, imeCounter).string(12, app));
+        return new MessageWriter().message(
+            20,
+            fieldCounter === undefined ? inject : inject.message(2, new MessageWriter().uint(1, fieldCounter)),
+        );
+    };
+    const batchEdit = (imeCounter: number, fieldCounter: number): MessageWriter =>
+        new MessageWriter().message(21, new MessageWriter().uint(1, imeCounter).uint(2, fieldCounter));
+
+    it('uses the counters of the focused field, not those of the edit echo (SHIELD)', async () => {
+        const { edit, cursor } = await typeText([keyInject('org.jellyfin.androidtv', 5, 85), batchEdit(1, 1)]);
+        assert.deepEqual(edit, [5, 85]);
+        assert.deepEqual(cursor, [3, 3]);
+    });
+
+    it('follows the field for which the keyboard is shown', async () => {
+        const show = new MessageWriter().message(
+            22,
+            new MessageWriter().message(1, new MessageWriter().uint(1, 86).string(2, 'x')),
+        );
+        const { edit } = await typeText([keyInject('org.jellyfin.androidtv', 5, 85), show, batchEdit(1, 1)]);
+        assert.deepEqual(edit, [5, 86]);
+    });
+
+    it('falls back to the edit echo if the device sends no counters with the app', async () => {
+        const { edit } = await typeText([keyInject('com.netflix.ninja'), batchEdit(7, 8)]);
+        assert.deepEqual(edit, [7, 8]);
+    });
+
+    it('reports the remote service (version 7.1) as unknown app', async () => {
+        const { apps } = await typeText([
+            keyInject('com.google.android.apps.tv.launcherx'),
+            keyInject('com.google.android.tv.remote.service'),
+        ]);
+        assert.deepEqual(apps, ['com.google.android.apps.tv.launcherx', '']);
+    });
+});
+
 /**
  * Behaves like a paired TV: configure → set active → start (screen on).
  *

@@ -22,6 +22,9 @@ import { NODE_TIMERS, type TimerHandle, type Timers } from './timers';
 /** Default remote control port of the Android TV Remote Service. */
 export const DEFAULT_REMOTE_PORT = 6466;
 
+/** System app on the TV that answers this protocol. Never an app the user watches. */
+const REMOTE_SERVICE_PACKAGE = 'com.google.android.tv.remote.service';
+
 /** TV pings every 5 s; three missed pings → the link is dead. */
 const IDLE_TIMEOUT_MS = 16_000;
 const CONNECT_TIMEOUT_MS = 5_000;
@@ -61,7 +64,7 @@ export interface RemoteEvents {
     unpaired: [];
     /** Screen on/off. */
     power: [on: boolean];
-    /** Foreground app changed (package name) */
+    /** Foreground app changed (package name, empty = the TV does not tell which app) */
     currentApp: [appPackage: string];
     /** Volume or mute state changed */
     volume: [volume: VolumeInfo];
@@ -84,6 +87,9 @@ export class RemoteConnection extends EventEmitter<RemoteEvents> {
     private activeFeatures: number;
     private imeCounter = 0;
     private fieldCounter = 0;
+    /** The counters come from the focused text field and not only from the echo of an edit */
+    private hasImeCounter = false;
+    private hasFieldCounter = false;
     private ready = false;
 
     /** Last known screen state, undefined until the TV reported it. */
@@ -215,6 +221,11 @@ export class RemoteConnection extends EventEmitter<RemoteEvents> {
     private connect(): void {
         this.decoder.reset();
         this.receivedAny = false;
+        // the counters belong to one connection
+        this.imeCounter = 0;
+        this.fieldCounter = 0;
+        this.hasImeCounter = false;
+        this.hasFieldCounter = false;
         const socket = tls.connect({
             host: this.options.host,
             port: this.options.port ?? DEFAULT_REMOTE_PORT,
@@ -378,13 +389,31 @@ export class RemoteConnection extends EventEmitter<RemoteEvents> {
                 this.write(encodePingResponse(msg.val1));
                 break;
             case 'imeKeyInject':
+                // The TV silently drops text whose counters do not belong to the focused field. Only this message and
+                // imeShowRequest carry the valid ones; the SHIELD always reports 1 in imeBatchEdit, which therefore
+                // is just the fallback for devices that send no counters here (same as androidtvremote2 0.3.3).
+                this.imeCounter = msg.imeCounter;
+                this.fieldCounter = msg.fieldCounter;
+                this.hasImeCounter = msg.imeCounter !== 0;
+                this.hasFieldCounter = msg.fieldCounter !== 0;
                 if (msg.appPackage) {
-                    this.emit('currentApp', msg.appPackage);
+                    // Since version 7.1 the service names itself while most apps are running
+                    this.emit('currentApp', msg.appPackage === REMOTE_SERVICE_PACKAGE ? '' : msg.appPackage);
+                }
+                break;
+            case 'imeShowRequest':
+                if (msg.fieldCounter !== undefined) {
+                    this.fieldCounter = msg.fieldCounter;
+                    this.hasFieldCounter = true;
                 }
                 break;
             case 'imeBatchEdit':
-                this.imeCounter = msg.imeCounter;
-                this.fieldCounter = msg.fieldCounter;
+                if (!this.hasImeCounter) {
+                    this.imeCounter = msg.imeCounter;
+                }
+                if (!this.hasFieldCounter) {
+                    this.fieldCounter = msg.fieldCounter;
+                }
                 break;
             case 'volume':
                 this.emit('volume', msg.volume);

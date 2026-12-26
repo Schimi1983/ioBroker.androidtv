@@ -42,6 +42,8 @@ interface DeviceRuntime {
     adbConnected: boolean;
     /** The last ADB poll delivered the foreground app: reports of the remote protocol are ignored meanwhile */
     adbReportsApp?: boolean;
+    /** The hint that the device does not tell the running app was logged */
+    appUnknownLogged?: boolean;
     adbAuthPending: boolean;
     pairingRequired: boolean;
     /** Last reported mute state; if the device does not report it, the target of the last VOLUME_MUTE key */
@@ -750,9 +752,15 @@ class Androidtv extends utils.Adapter {
             }
         });
         remote.on('currentApp', app => {
-            // Some devices name the remote service instead of the app here, so the app found by ADB has priority
+            // Not every device tells the app here (empty), so the app found by ADB has priority
             if (!runtime.adbReportsApp) {
                 void this.setCurrentApp(id, app);
+            }
+            if (!app && runtime.mode === 'remote' && !runtime.appUnknownLogged) {
+                runtime.appUnknownLogged = true;
+                this.log.info(
+                    `${label}: the device does not tell which app is running (Android TV Remote Service 7.1 or newer). To see it, choose the device type "with title and play/pause (ADB required)" in the device settings`,
+                );
             }
             runtime.adb?.pollSoon();
         });

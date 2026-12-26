@@ -94,6 +94,7 @@ The devices are controlled through the data points above. `sendTo('androidtv.0',
 - **"Shut down" in the device menu** switches it off completely – then only its own remote can switch it on.
 - **SHIELD turns itself on again after switching off**: the TV wakes it via HDMI-CEC while it shows the SHIELD's input. Switch the TV to another input first, or switch off the TV. With ADB the adapter detects this and shows `power` correctly.
 - **TV keeps showing "Use keyboard on mobile device"**: untick *Current app & text input* in the device settings (gear icon on the card).
+- **`currentApp` is empty although an app is running**: since version 7.1 Google's system app *Android TV Remote Service* no longer tells the running app on many devices. Choose the device type *with title and play/pause (ADB required)* – then the app is read via ADB.
 - **Volume shows nothing**: volume is controlled by the TV / AV receiver (HDMI-CEC); the volume buttons still work.
 - **No title for Netflix or Prime Video** (Prime Video shows only "PrimeVideo"): these apps do not pass the title on to Android; play/pause and position work. YouTube shows title and channel.
 - Individual remote buttons, especially color and HDMI input keys, depend on the device and manufacturer and may have no effect.
@@ -121,7 +122,7 @@ The devices are controlled through the data points above. `sendTo('androidtv.0',
 | `info.model`, `info.manufacturer`, `info.mac`, `info.remoteServiceVersion` | read | reported by the device (`info.mac` may be the Wi-Fi MAC) |
 | `info.adbConnected`, `info.adbAuthorizationPending` | read | ADB connected / confirmation on the TV pending |
 | `power`, `muted` | read/write | screen on/off, mute |
-| `currentApp`, `currentAppName` | read | app ID and readable name of the foreground app (name empty while off) |
+| `currentApp`, `currentAppName` | read | app ID and readable name of the foreground app (name empty while off, both empty if the device does not tell it) |
 | `volume`, `volumeMax` | read | `null` if controlled via HDMI-CEC |
 | `launchApp`, `sendKey`, `sendText` | write | web link or app ID; key name (`HOME`, `DPAD_UP`, …, see [Android KeyEvent](https://developer.android.com/reference/android/view/KeyEvent)) or code; text |
 | `sendNumber` | write | 1–20 ASCII digits, sent sequentially with a 150 ms gap; preserves leading zeros and does not send ENTER |
@@ -157,6 +158,11 @@ Bug reports and ideas in the [issues](https://github.com/Schimi1983/ioBroker.and
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+
+- (Schimi1983) `sendText`: the text is now addressed to the focused input field; some devices, e.g. the NVIDIA SHIELD, dropped it without an error
+- (Schimi1983) `currentApp` no longer shows the remote service (`com.google.android.tv.remote.service`) instead of the running app; it stays empty if the device does not tell the app
+
 ### 0.5.0 (2026-12-24)
 
 - (Schimi1983) The adapter can no longer be installed directly from GitHub, only from the ioBroker repository or npm; updates in the admin work as before
