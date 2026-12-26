@@ -158,7 +158,7 @@ Bug reports and ideas in the [issues](https://github.com/Schimi1983/ioBroker.and
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.5.1 (2026-12-26)
 
 - (Schimi1983) `sendText`: the text is now addressed to the focused input field; some devices, e.g. the NVIDIA SHIELD, dropped it without an error
 - (Schimi1983) `currentApp` no longer shows the remote service (`com.google.android.tv.remote.service`) instead of the running app; it stays empty if the device does not tell the app
@@ -200,14 +200,6 @@ Bug reports and ideas in the [issues](https://github.com/Schimi1983/ioBroker.and
 - (Schimi) `power` stays correct when the TV wakes the device again via HDMI-CEC right after switching it off (short check via ADB)
 - (Schimi) Clearer device type names in the settings ("standard", "with title and play/pause (ADB required)", "Amazon Fire TV") with a short explanation
 - (Schimi) Documentation rewritten: shorter, requirements, tips for Wake-on-LAN, HDMI-CEC and Prime Video; German guide linked in the adapter information
-
-### 0.2.3 (2026-11-12)
-
-- (Schimi) Device and app IDs are now unique regardless of upper/lower case
-- (Schimi) Reconnect interval, playback update interval and ADB port are checked in the adapter, not only in the settings page
-- (Schimi) README: links to the supported products
-- (Schimi) Pairing and connection status texts in all 11 languages (was English/German only)
-- (Schimi) The object for the internal files is now created from io-package.json
 
 Older changes: [CHANGELOG_OLD.md](CHANGELOG_OLD.md)
 
