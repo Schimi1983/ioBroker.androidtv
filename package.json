@@ -90,9 +90,7 @@
   "readmeFilename": "README.md",
   "overrides": {
     "cross-spawn": "^7.1.0",
-    "mocha": {
-      "glob": "^14.0.8",
-      "minimatch": "^11.0.8"
-    }
+    "glob": "^15.0.19",
+    "minimatch@>=7.0.0": "^11.0.25"
   }
 }
